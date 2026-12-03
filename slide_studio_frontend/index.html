@@ -1,0 +1,688 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slide builder</title>
+<style>
+  @font-face { font-family: "NeueHaas"; src: url("NeueHaasDisplayMediu.ttf") format("truetype"); }
+  /* after the reference sites (cathydolle.com, duten.com): no rules or boxes; space, one weight,
+     small uppercase labels, 01/ numbering, black = chosen and grey = the rest, pill buttons */
+  :root {
+    --paper: #F2F2F2; --ink: #111111; --ink2: rgba(17,17,17,0.62); --dim: rgba(17,17,17,0.55); --faint: rgba(17,17,17,0.14);
+    --no: #C62A1E; --ok: #2E7D32; --ease: 140ms cubic-bezier(.2,.7,.3,1);
+    --font: "NeueHaas", "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: transparent; color: var(--ink); font-family: var(--font); font-size: 14px; word-spacing: 0.14em; }
+  body { padding: 3px 0 8px; user-select: none; -webkit-user-select: none; }
+  button, select { font: inherit; color: inherit; cursor: pointer; letter-spacing: inherit; word-spacing: inherit; }
+  button:focus-visible, select:focus-visible, .slide:focus-visible .th { outline: 2px solid var(--ink); outline-offset: 3px; }
+  .ey, .lab { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink2); }
+  svg { display: block; }
+
+  /* ---- top row ---- */
+  .bar { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; padding: 0 0 26px; position: relative; }
+  .newbtn { display: inline-flex; align-items: center; gap: 8px; background: var(--ink); color: var(--paper); border: none; border-radius: 999px; padding: 0 20px 0 16px; height: 40px; font-size: 14px; }
+  .newbtn .plus { font-size: 19px; line-height: 1; }
+  .newbtn .car { font-size: 9px; margin-left: 2px; opacity: 0.8; }
+  .newbtn:hover, .newbtn.open { background: #333; }
+  .sep { display: none; }
+  .nav { display: flex; align-items: center; gap: 4px; }
+  .nav button { border: none; background: none; width: 30px; height: 34px; font-size: 18px; color: var(--ink); transition: opacity var(--ease); }
+  .nav button:hover:not(:disabled) { opacity: 0.55; }
+  .nav button:disabled { color: var(--faint); cursor: default; }
+  .nav select { appearance: none; -webkit-appearance: none; border: none; background: none; font-size: 22px; padding: 0 4px; height: 34px; cursor: pointer; }
+  .nav select:hover { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; }
+  .bar .samples { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink2); }
+  .bar .spacer { flex: 1; }
+  .msg { font-size: 13px; color: var(--ink2); }
+  /* controls, after duten.com: pills (filled = the main action, outlined = the rest) and underlined text links */
+  .tool { border: none; background: none; padding: 4px 0; font-size: 14px; color: var(--ink); text-decoration: underline; text-underline-offset: 4px;
+          text-decoration-thickness: 1px; transition: color var(--ease); }
+  .tool:hover:not(:disabled) { color: var(--ink2); }
+  .tool:disabled { color: rgba(17,17,17,0.3); text-decoration: none; cursor: default; }
+  .bar .tool + .tool { margin-left: -10px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 20px; border: 1px solid var(--ink); border-radius: 999px;
+         background: transparent; font-size: 14px; color: var(--ink); white-space: nowrap; transition: background-color var(--ease), color var(--ease), border-color var(--ease); }
+  .btn:hover:not(:disabled) { background: var(--ink); color: var(--paper); }
+  .btn.fill { background: var(--ink); color: var(--paper); }
+  .btn.fill:hover:not(:disabled) { background: #333; border-color: #333; }
+  .btn:disabled { border-color: rgba(17,17,17,0.16); color: rgba(17,17,17,0.3); background: transparent; cursor: default; }
+  .btn.del:hover:not(:disabled) { background: var(--no); border-color: var(--no); color: #fff; }
+
+  /* ---- New slide: layouts ---- */
+  .layouts { position: absolute; left: 0; top: 50px; z-index: 30; width: min(820px, 100%); background: #FAFAFA; border-radius: 20px; box-shadow: 0 16px 48px rgba(17,17,17,0.14), 0 1px 4px rgba(17,17,17,0.06);
+             padding: 22px 24px 26px; display: none; }
+  .layouts.open { display: block; }
+  .layouts .sec + .sec { margin-top: 26px; }
+  .layouts .lbl { display: flex; align-items: baseline; gap: 14px; margin-bottom: 12px; }
+  .layouts .lbl b { font-weight: normal; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
+  .layouts .lbl span { font-size: 13px; color: var(--ink2); }
+  .layouts .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .gtile { border: none; background: none; padding: 0; text-align: left; display: flex; flex-direction: column; gap: 8px; transition: opacity var(--ease); }
+  .gtile img { width: 100%; aspect-ratio: 16 / 9; display: block; background: #fff; box-shadow: 0 1px 3px rgba(17,17,17,0.08); }
+  .gtile span { font-size: 14px; }
+  .tiles:hover .gtile:not(:hover) { opacity: 0.45; }
+
+  /* ---- slides | slide | content ---- */
+  .work { display: grid; grid-template-columns: clamp(200px, 14vw, 260px) minmax(0, 1fr) clamp(270px, 18vw, 330px); column-gap: clamp(36px, 3vw, 56px); }
+  @media (max-width: 980px) { .work { grid-template-columns: 180px minmax(0, 1fr); column-gap: 28px; } .fmt { grid-column: 1 / -1; margin-top: 30px; } }
+  .list-col { position: relative; min-height: 300px; }
+  .list { position: absolute; inset: 0; overflow-y: auto; padding: 4px 8px 20px 0; scrollbar-width: thin; scrollbar-color: var(--faint) transparent; }
+  .slide { display: grid; grid-template-columns: 30px 1fr; column-gap: 4px; row-gap: 7px; position: relative; outline: none; cursor: pointer; }
+  .slide + .slide { margin-top: 30px; }
+  .slide .n { font-size: 12px; color: var(--dim); padding-top: 0; transition: color var(--ease); }
+  .slide .th { position: relative; background: #fff; aspect-ratio: 16 / 9; overflow: hidden; box-shadow: 0 1px 3px rgba(17,17,17,0.08); }
+  .slide .th img { width: 100%; height: 100%; display: block; opacity: 0.5; transition: opacity var(--ease); }
+  .slide .th.stale img { opacity: 0.3; }
+  .slide .th .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--ink2); text-align: center; padding: 0 6px; }
+  .slide .cap { grid-column: 2; font-size: 11px; line-height: 14px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim);
+                white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color var(--ease); }
+  .slide:hover .th img { opacity: 0.8; }
+  .slide.picked .th img { opacity: 1; }
+  .slide.picked .n, .slide.picked .cap { color: var(--ink); }
+  .slide.dragging { opacity: 0.3; }
+  .slide .more { position: absolute; right: 6px; top: 6px; width: 28px; height: 28px; border: none; border-radius: 999px; background: var(--ink); color: var(--paper);
+                 font-size: 14px; line-height: 1; opacity: 0; transition: opacity var(--ease); display: flex; align-items: center; justify-content: center; }
+  .slide:hover .more, .slide.primary .more, .slide .more.open { opacity: 1; }
+  /* linked slides sit close, with a link between them */
+  .joint { height: 26px; display: grid; grid-template-columns: 30px 1fr; column-gap: 4px; }
+  .joint .j { display: flex; align-items: center; justify-content: center; color: var(--ink); }
+  .joint .j span svg { width: 15px; }
+  .joint + .slide { margin-top: 0; }
+  .ins { height: 2px; background: var(--ink); margin: 12px 0 12px 34px; }
+  .list .none { font-size: 13px; color: var(--ink2); padding: 14px 0; }
+
+  .stage { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .stage .shead { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink2); min-height: 16px; }
+  .stage .shead b { font-weight: normal; color: var(--ink); }
+  .canvas { position: relative; aspect-ratio: 16 / 9; background: #fff; box-shadow: 0 2px 10px rgba(17,17,17,0.06); }
+  .canvas img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; transition: opacity 180ms ease; }
+  .canvas.stale img { opacity: 0.45; }
+  .canvas .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--ink2); font-size: 15px; text-align: center; padding: 0 12%; }
+  .canvas .busy { position: absolute; right: 12px; top: 10px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink2); display: none; }
+  .canvas.stale .busy { display: block; }
+  .canvas.many { background: none; box-shadow: none; }
+  .canvas .multi { position: absolute; inset: 0; display: grid; gap: 14px; align-content: center; }
+  .canvas .multi img { position: static; width: 100%; height: auto; background: #fff; box-shadow: 0 1px 3px rgba(17,17,17,0.08); }
+
+  .fmt { display: flex; flex-direction: column; }
+  .fmt .ft { font-size: 24px; line-height: 1.15; margin-top: 8px; }
+  .fmt .status { margin-top: 14px; font-size: 13px; line-height: 1.45; color: var(--ink2); display: flex; flex-direction: column; gap: 6px; }
+  .fmt .status .row { display: flex; gap: 8px; align-items: flex-start; }
+  .fmt .status .row svg { width: 14px; flex: none; margin-top: 2px; color: var(--ink); }
+  .fmt .status .acts { display: flex; gap: 6px; flex-wrap: wrap; align-items: baseline; }
+  .fmt .status .acts .hint { margin: 0; }
+  .fmt .grp { margin-top: 26px; }
+  .fmt .pills { display: flex; flex-wrap: wrap; column-gap: 20px; row-gap: 4px; margin-top: 8px; }
+  /* a dot and a name, like duten's finish picker: black = on, grey = off */
+  .pill { display: inline-flex; align-items: center; gap: 8px; border: none; background: none; padding: 5px 0; font-size: 15px; color: var(--dim); white-space: nowrap; transition: color var(--ease); }
+  .pill .ck { width: 10px; height: 10px; border-radius: 50%; background: var(--faint); flex: none; transition: background var(--ease); }
+  .pill:hover:not(.locked) { color: var(--ink); }
+  .pill:hover:not(.locked):not(.on) .ck { background: rgba(17,17,17,0.35); }
+  .pill.on { color: var(--ink); }
+  .pill.on .ck { background: var(--ink); }
+  .pill.locked { color: rgba(17,17,17,0.3); cursor: not-allowed; }
+  .pill.locked .ck { background: none; box-shadow: inset 0 0 0 1px rgba(17,17,17,0.25); }
+  .pill.flash .ck { animation: flash 900ms ease-out; }
+  @keyframes flash { 0%, 60% { box-shadow: 0 0 0 4px rgba(46,125,50,0.45); } 100% { box-shadow: 0 0 0 0 rgba(46,125,50,0); } }
+  .fmt .why { font-size: 12px; color: var(--ink2); min-height: 16px; margin-top: 18px; line-height: 1.45; }
+  .fmt .why.bad { color: var(--no); }
+  .fmt .nothing { color: var(--ink2); font-size: 14px; }
+  .fmt .big-acts { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; }
+  .fmt .big-acts .btn { width: 100%; }
+  .fmt .status .acts .btn { margin-top: 6px; }
+  .fmt .hint { font-size: 12px; color: var(--ink2); margin-top: 18px; line-height: 1.5; }
+
+  /* ---- slide menu (⋯ or right-click) ---- */
+  .menu { position: fixed; z-index: 40; background: #FAFAFA; border-radius: 14px; box-shadow: 0 12px 36px rgba(17,17,17,0.14), 0 1px 3px rgba(17,17,17,0.06); padding: 6px; min-width: 240px; display: none; }
+  .menu.open { display: block; }
+  .menu button { display: flex; width: 100%; justify-content: space-between; gap: 18px; border: none; background: none; text-align: left; padding: 9px 12px; border-radius: 8px; font-size: 14px; color: var(--ink); }
+  .menu button:hover:not(:disabled) { background: #EBEBEB; }
+  .menu button:disabled { color: rgba(17,17,17,0.3); cursor: default; }
+  .menu button .k { color: var(--ink2); font-size: 12px; }
+  .menu button.del:hover:not(:disabled) { color: var(--no); }
+  .menu hr { border: none; height: 8px; margin: 0; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="bar">
+    <button class="newbtn" id="newBtn" type="button" aria-haspopup="true"><span class="plus">+</span>New slide<span class="car">▼</span></button>
+    <span class="sep"></span>
+    <div class="nav">
+      <button type="button" id="prev" title="Previous color" aria-label="Previous color">←</button>
+      <select id="colorSel" aria-label="Color shown"></select>
+      <button type="button" id="next" title="Next color" aria-label="Next color">→</button>
+    </div>
+    <span class="samples" id="samples"></span>
+    <span class="spacer"></span>
+    <span class="msg" id="msg" role="status" aria-live="polite"></span>
+    <button class="tool" id="undo" type="button" title="Undo (Ctrl+Z)">Undo</button>
+    <button class="tool" id="redo" type="button" title="Redo (Ctrl+Shift+Z)">Redo</button>
+    <div class="layouts" id="layouts">
+      <div class="sec" data-kind="summary"><div class="lbl"><b>01/ Card</b><span>A sample's numbers. One per sample, linked.</span></div><div class="tiles"></div></div>
+      <div class="sec" data-kind="graph"><div class="lbl"><b>02/ Graph</b><span>Every sample on one chart. One per color.</span></div><div class="tiles"></div></div>
+    </div>
+  </div>
+  <div class="work">
+    <div class="list-col"><div class="list" id="list" aria-label="Slides"></div></div>
+    <div class="stage" id="stage"></div>
+    <div class="fmt" id="fmt"></div>
+  </div>
+  <div class="menu" id="menu" role="menu"></div>
+</div>
+<script>
+(function () {
+  "use strict";
+  const send = (type, data) => window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type }, data), "*");
+  const ST = { ready: () => send("streamlit:componentReady", { apiVersion: 1 }),
+               setValue: (v) => send("streamlit:setComponentValue", { value: v, dataType: "json" }),
+               setHeight: (h) => send("streamlit:setFrameHeight", { height: h }) };
+  const CARD = "summary", GRAPH = "graph";
+  const LIGHTS = ["D65", "TL84", "CWF", "LEDB2"], PER_COLUMN = ["dE", "dM", "icons", "passfail"], COLUMN_DEFAULTS = ["dE", "dM"];
+  const ORDER = { summary: ["title", "D65", "TL84", "CWF", "LEDB2", "dE", "dM", "passfail", "icons", "verdict", "curves"],
+                  graph: ["curves", "D65", "TL84", "CWF", "LEDB2"] };
+  const LINK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>';
+  let args = {}, seq = null, info = {}, nonce = 0, msgTimer = null;
+  let primary = null;             // key of the slide shown big and edited on the right
+  let picked = new Set();         // keys of every selected slide (shift / ctrl-click)
+  let anchor = null;              // where a shift-click range starts
+  let dragId = null, dropAt = null, newOpen = false, menuOpen = false;
+  const hist = [], fut = [];
+  const shots = new Map(), lastShots = new Map();
+
+  const $ = (s, e) => (e || document).querySelector(s);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const uid = () => "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const sig = (d) => d.kind + ":" + d.elements.join(",");
+  const norm = (d) => ({ id: d.id, kind: d.kind, elements: d.elements.slice(), samples: d.samples == null ? null : d.samples.slice(), rest: !!d.rest });
+  const clone = (s) => s.map(norm);
+  const ordered = (kind, els) => ORDER[kind].filter(e => els.indexOf(e) >= 0);
+  const item = (kind, id) => { for (const g of info[kind] || []) for (const it of g.items) if (it.id === id) return it; return null; };
+  const label = (kind, id) => (item(kind, id) || { label: id }).label;
+  const colorEntry = () => (args.colors || []).find(c => c.name === args.color) || { label: args.color || "", samples: [""] };
+  const samples = () => colorEntry().samples;
+  const N = () => samples().length;
+  const sName = (j) => samples()[j] || "The sample";
+  const named = () => samples().filter(Boolean);
+  const allText = () => { const sm = named(); return sm.length > 3 ? "all " + sm.length + " samples" : joinWith(sm, "and"); };
+  const ready = (kind, id, els) => { const it = item(kind, id); return !it || !it.needs || it.needs.any.some(e => els.indexOf(e) >= 0); };
+  const joinWith = (xs, w) => xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " " + w + " " + xs[xs.length - 1];
+  const needsText = (kind, id) => label(kind, id) + " needs " + joinWith(item(kind, id).needs.any.map(e => label(kind, e)), "or");
+  const keyOf = (s) => s.d.id + "|" + (s.j == null ? "" : s.j);
+  const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+  const pad = (n) => String(n).padStart(2, "0");
+  function prune(kind, els) {
+    let out = els.slice(); const dropped = []; let changed = true;
+    while (changed) { changed = false; out.slice().forEach(e => { if (!ready(kind, e, out)) { out = out.filter(x => x !== e); dropped.push(e); changed = true; } }); }
+    return { els: out, dropped };
+  }
+
+  // ---- which slides a color gets (same rule as slide_studio.expand) ----
+  function coverage(d) {
+    const n = N();
+    if (d.kind !== CARD) return [null];
+    if (d.samples == null) return Array.from({ length: n }, (_, j) => j);
+    const js = d.samples.map(k => k - 1).filter(j => j < n);
+    if (d.rest) for (let j = Math.max(...d.samples); j < n; j++) js.push(j);
+    return js;
+  }
+  const expand = () => { const out = []; seq.forEach(d => coverage(d).forEach(j => out.push({ d, j }))); return out; };
+  const slideByKey = (k) => expand().find(s => keyOf(s) === k) || null;
+  const cur = () => { const s = primary && slideByKey(primary); return s ? s.d : null; };
+  const curJ = () => { const s = primary && slideByKey(primary); return s ? s.j : null; };
+  const pickedSlides = () => expand().filter(s => picked.has(keyOf(s)));
+  const extendsOn = (d) => d.kind === CARD && (d.samples == null || d.rest);
+  const isLinked = (d) => d.kind === CARD && coverage(d).length > 1;
+  function tidy(d) { if (d.samples && d.rest && d.samples.every((k, i) => k === i + 1)) { d.samples = null; d.rest = false; } return d; }
+  // a card without some of its samples (null when nothing is left)
+  function without(d, js) {
+    const n = N(), cov = coverage(d), hidden = d.samples ? d.samples.filter(k => k > n) : [];
+    const keep = cov.filter(j => js.indexOf(j) < 0).map(j => j + 1).concat(hidden).sort((a, b) => a - b);
+    const rest = extendsOn(d) && js.indexOf(n - 1) < 0;
+    if (!keep.length) return null;
+    return tidy({ id: d.id, kind: CARD, elements: d.elements.slice(), samples: keep, rest });
+  }
+  function part(d, js) {   // a new card for just these samples of d
+    const n = N();
+    return tidy({ id: uid(), kind: CARD, elements: d.elements.slice(), samples: js.map(j => j + 1).sort((a, b) => a - b), rest: extendsOn(d) && js.indexOf(n - 1) >= 0 });
+  }
+  function validate() {
+    const all = expand(), keys = new Set(all.map(keyOf));
+    picked = new Set([...picked].filter(k => keys.has(k)));
+    if (!primary || !keys.has(primary)) {
+      const sameDesign = primary && all.find(s => s.d.id === primary.split("|")[0]);
+      primary = sameDesign ? keyOf(sameDesign) : (picked.size ? [...picked][0] : (all.length ? keyOf(all[0]) : null));
+    }
+    if (primary && !picked.size) picked.add(primary);
+    if (anchor && !keys.has(anchor)) anchor = primary;
+  }
+  function selectOnly(k) { primary = k; picked = new Set(k ? [k] : []); anchor = k; }
+
+  function say(text, undoable) {
+    const m = $("#msg"); m.textContent = text || "";
+    clearTimeout(msgTimer); if (text) msgTimer = setTimeout(() => { m.textContent = ""; }, 6000);
+  }
+  function emit(extra) { ST.setValue(Object.assign({ seq: clone(seq), color: args.color, n: ++nonce }, extra || {})); }
+  function change(fn, text) {
+    const before = clone(seq);
+    fn();
+    if (JSON.stringify(before) === JSON.stringify(clone(seq))) { paint(); return false; }
+    hist.push({ seq: before, primary, picked: [...picked] }); if (hist.length > 100) hist.shift(); fut.length = 0;
+    validate(); paint(); emit(); if (text) say(text, true);
+    return true;
+  }
+  const idx = (id) => seq.findIndex(d => d.id === id);
+
+  // ---- edits ----
+  function tick(d, id) {
+    const on = d.elements.indexOf(id) < 0;
+    if (on && !ready(d.kind, id, d.elements)) { flashNeeds(d.kind, id); return; }
+    let extra = [], dropped = [];
+    change(() => {
+      if (!on) { const r = prune(d.kind, d.elements.filter(e => e !== id)); d.elements = ordered(d.kind, r.els); dropped = r.dropped; return; }
+      const before = d.elements.slice(); const out = before.concat([id]);
+      if (d.kind === CARD && LIGHTS.indexOf(id) >= 0) {
+        const noneOn = !PER_COLUMN.some(x => before.indexOf(x) >= 0);
+        COLUMN_DEFAULTS.forEach(x => { if (out.indexOf(x) < 0 && ready(d.kind, x, out) && (noneOn || !ready(d.kind, x, before))) { out.push(x); extra.push(x); } });
+      }
+      d.elements = ordered(d.kind, out);
+    });
+    const L = (xs) => xs.map(x => label(d.kind, x)).join(", ");
+    if (extra.length) say(label(d.kind, id) + " on, with " + L(extra) + ".", true);
+    else if (dropped.length) say(label(d.kind, id) + " off, and " + L(dropped) + " with it.", true);
+  }
+  function flashNeeds(kind, id) {
+    const w = $("#fmt .why"); if (w) { w.textContent = needsText(kind, id) + " first."; w.classList.add("bad"); }
+    item(kind, id).needs.any.forEach(n => { const p = document.querySelector('.pill[data-id="' + n + '"]'); if (p) { p.classList.remove("flash"); void p.offsetWidth; p.classList.add("flash"); } });
+  }
+  function addLayout(g) {
+    const d = norm({ id: uid(), kind: g.kind, elements: g.elements, samples: null, rest: false });
+    const s = primary && slideByKey(primary);
+    const i = s ? idx(s.d.id) + 1 : seq.length;
+    change(() => { seq.splice(i, 0, d); }, "Added “" + g.label + "”.");
+    selectOnly(keyOf({ d, j: coverage(d)[0] })); newOpen = false; paint(); scrollToPrimary();
+  }
+  function moveTo(id, to) {
+    const i = idx(id); if (i < 0) return;
+    to = Math.max(0, Math.min(seq.length, to));
+    if (to === i || to === i + 1) return;
+    change(() => { const [d] = seq.splice(i, 1); seq.splice(to > i ? to - 1 : to, 0, d); }, "Moved.");
+    scrollToPrimary();
+  }
+  // per design: the picked sample indexes
+  function byDesign(slides) {
+    const m = new Map();
+    slides.forEach(s => { if (!m.has(s.d.id)) m.set(s.d.id, { d: s.d, js: [] }); m.get(s.d.id).js.push(s.j); });
+    return [...m.values()];
+  }
+  function removeSlides(slides) {
+    if (!slides.length) return;
+    const groups = byDesign(slides);
+    change(() => {
+      groups.forEach(({ d, js }) => {
+        const i = idx(d.id);
+        if (d.kind !== CARD || js.length >= coverage(d).length) { seq.splice(i, 1); return; }
+        const left = without(d, js);
+        if (left) seq.splice(i, 1, left); else seq.splice(i, 1);
+      });
+    }, "Deleted " + plural(slides.length, "slide") + ".");
+  }
+  function duplicateSlides(slides) {
+    if (!slides.length) return;
+    let firstNew = null;
+    change(() => {
+      byDesign(slides).forEach(({ d, js }) => {
+        const nd = d.kind === CARD && js.length < coverage(d).length ? part(d, js) : Object.assign(norm(d), { id: uid() });
+        seq.splice(idx(d.id) + 1, 0, nd); if (!firstNew) firstNew = nd;
+      });
+    }, "Duplicated " + plural(slides.length, "slide") + ".");
+    if (firstNew) { selectOnly(keyOf({ d: firstNew, j: coverage(firstNew)[0] })); paint(); scrollToPrimary(); }
+  }
+  function linkSlides(slides) {
+    const cards = slides.filter(s => s.d.kind === CARD);
+    if (cards.length < 2 || cards.length !== slides.length) return;
+    const n = N(), base = (cur() && cur().kind === CARD ? cur() : cards[0].d);
+    const js = [...new Set(cards.map(s => s.j))].sort((a, b) => a - b);
+    if (new Set(cards.map(s => s.d.id)).size === 1 && js.length === coverage(cards[0].d).length) { say("Those are already linked."); return; }
+    const rest = js.indexOf(n - 1) >= 0 && cards.some(s => s.j === n - 1 && extendsOn(s.d));
+    const nd = tidy({ id: uid(), kind: CARD, elements: base.elements.slice(), samples: js.map(j => j + 1), rest });
+    let at = Math.min(...cards.map(s => idx(s.d.id)));
+    change(() => {
+      byDesign(cards).forEach(({ d, js: dj }) => {
+        const i = idx(d.id); const left = without(d, dj);
+        if (left) seq.splice(i, 1, left); else { seq.splice(i, 1); if (i < at) at--; }
+      });
+      seq.splice(Math.min(at, seq.length), 0, nd);
+    }, "Linked " + plural(cards.length, "card") + ": they share one design now.");
+    selectOnly(keyOf({ d: nd, j: coverage(nd)[0] })); coverage(nd).forEach(j => picked.add(keyOf({ d: nd, j }))); paint();
+  }
+  function unlinkSlides(slides) {
+    const groups = byDesign(slides).filter(g => isLinked(g.d));
+    if (!groups.length) return;
+    let focus = null;
+    change(() => {
+      groups.forEach(({ d, js }) => {
+        const cov = coverage(d);
+        const pick = js.length >= cov.length ? cov : js;
+        const parts = pick.map(j => part(d, [j]));
+        const left = js.length >= cov.length ? null : without(d, pick);
+        const all = (left ? [left] : []).concat(parts).sort((a, b) => Math.min(...a.samples || [1]) - Math.min(...b.samples || [1]));
+        seq.splice(idx(d.id), 1, ...all);
+        if (!focus) focus = parts[0];
+      });
+    }, "Unlinked: each of those cards is its own design now.");
+    if (focus) { selectOnly(keyOf({ d: focus, j: coverage(focus)[0] })); paint(); }
+  }
+  function undo() { if (!hist.length) return; fut.push({ seq: clone(seq), primary, picked: [...picked] }); restore(hist.pop()); say("Undone."); }
+  function redo() { if (!fut.length) return; hist.push({ seq: clone(seq), primary, picked: [...picked] }); restore(fut.pop()); say("Redone."); }
+  function restore(h) { seq = h.seq; primary = h.primary; picked = new Set(h.picked); validate(); paint(); emit(); }
+  function goColor(name) { if (name && name !== args.color) emit({ color: name }); }
+  function step(dlt) { const cs = args.colors || []; if (cs.length < 2) return; const i = cs.findIndex(c => c.name === args.color); goColor(cs[(i + dlt + cs.length) % cs.length].name); }
+  function arrow(dlt, extend) {
+    const all = expand(); if (!all.length) return;
+    const i = Math.max(0, all.findIndex(s => keyOf(s) === primary));
+    const t = keyOf(all[Math.max(0, Math.min(all.length - 1, i + dlt))]);
+    if (extend) { primary = t; rangeTo(t); } else selectOnly(t);
+    paint(); scrollToPrimary();
+  }
+  function rangeTo(k) {
+    const keys = expand().map(keyOf);
+    const a = keys.indexOf(anchor), b = keys.indexOf(k);
+    if (a < 0 || b < 0) { picked = new Set([k]); return; }
+    picked = new Set(keys.slice(Math.min(a, b), Math.max(a, b) + 1));
+  }
+  function scrollToPrimary() { const s = document.querySelector(".slide.primary"); if (s) { s.scrollIntoView({ block: "nearest" }); s.focus({ preventScroll: true }); } }
+
+  // ---- pictures ----
+  function shotsFor(d) {
+    const k = args.color + "|" + sig(d);
+    if (shots.has(k)) { lastShots.set(d.id, shots.get(k)); return { list: shots.get(k), stale: false }; }
+    return { list: lastShots.get(d.id) || null, stale: true };
+  }
+  function picUrl(d, j) { const g = shotsFor(d); return g.list && g.list.length ? g.list[j == null ? 0 : Math.min(j, g.list.length - 1)].url : null; }
+  function picture(box, d, j, emptyText) {
+    const got = shotsFor(d);
+    box.classList.toggle("stale", got.stale && !!d.elements.length);
+    const url = picUrl(d, j);
+    if (!d.elements.length) box.appendChild(el("div", "empty", emptyText));
+    else if (url) { const im = el("img"); im.src = url; im.alt = ""; im.draggable = false; box.appendChild(im); }
+    else box.appendChild(el("div", "empty", "Drawing…"));
+  }
+  const capText = (d, j) => d.kind === CARD ? sName(j) : (named().length > 1 ? (named().length > 3 ? "All " + named().length + " samples" : named().join(" + ")) : "Graph");
+
+  // ---- drawing ----
+  function paint() {
+    if (!seq || dragId) return;            // never redraw mid-drag (it would cancel it)
+    validate();
+    $("#undo").disabled = !hist.length; $("#redo").disabled = !fut.length;
+    const cs = args.colors || [], sm = named();
+    const csel = $("#colorSel"), csig = cs.map(c => c.name).join("|");
+    if (csel.dataset.sig !== csig) { csel.innerHTML = ""; cs.forEach(c => { const o = el("option", null, c.label); o.value = c.name; csel.appendChild(o); }); csel.dataset.sig = csig; }
+    csel.value = args.color;
+    $("#prev").disabled = $("#next").disabled = cs.length < 2;
+    $("#samples").textContent = sm.length > 3 ? sm.length + " samples" : sm.length > 1 ? sm.length + " samples: " + sm.join(", ") : (sm[0] ? "1 sample: " + sm[0] : "");
+    $("#samples").title = sm.join("\n");
+    $("#newBtn").classList.toggle("open", newOpen);
+    $("#layouts").classList.toggle("open", newOpen);
+    const gsig = (args.gallery || []).map(g => g.url.length).join(",");
+    [CARD, GRAPH].forEach(kind => {
+      const tiles = $('.sec[data-kind="' + kind + '"] .tiles');
+      if (tiles.dataset.sig === gsig) return;
+      tiles.innerHTML = "";
+      (args.gallery || []).filter(g => g.kind === kind).forEach(g => {
+        const b = el("button", "gtile"); b.type = "button"; b.dataset.look = g.id; b.title = "Add “" + g.label + "”";
+        const im = el("img"); im.src = g.url; im.alt = ""; im.draggable = false; b.appendChild(im); b.appendChild(el("span", null, g.label));
+        tiles.appendChild(b);
+      });
+      tiles.dataset.sig = gsig;
+    });
+
+    const list = $("#list"); const keep = list.scrollTop; list.innerHTML = "";
+    const all = expand();
+    if (!all.length) list.appendChild(el("div", "none", seq.length ? "Every slide is empty." : "No slides. Click “New slide”."));
+    all.forEach((s, i) => {
+      if (i > 0 && all[i - 1].d === s.d && s.d.kind === CARD) {
+        const jn = el("div", "joint"); jn.appendChild(el("span")); const j = el("div", "j"); const ic = el("span"); ic.innerHTML = LINK_SVG; j.appendChild(ic);
+        j.title = "Linked: these cards share one design"; jn.appendChild(j); list.appendChild(jn);
+      }
+      const k = keyOf(s);
+      const it = el("div", "slide" + (picked.has(k) ? " picked" : "") + (k === primary ? " primary" : ""));
+      it.dataset.key = k; it.dataset.id = s.d.id; it.tabIndex = 0; it.draggable = true;
+      const n = el("div", "n", pad(i + 1) + "/"); it.appendChild(n);
+      const th = el("div", "th"); picture(th, s.d, s.j, "Empty: left out"); it.appendChild(th);
+      const cap = el("div", "cap" + (s.d.kind === GRAPH ? " all" : ""), capText(s.d, s.j)); cap.title = cap.textContent; it.appendChild(cap);
+      const more = el("button", "more" + (menuOpen && k === primary ? " open" : ""), "⋯"); more.type = "button"; more.title = "Slide menu"; more.dataset.more = "1";
+      it.appendChild(more);
+      list.appendChild(it);
+    });
+    list.scrollTop = keep;
+    paintStage(); paintFormat(); resize();
+  }
+
+  function paintStage() {
+    const st = $("#stage"); st.innerHTML = "";
+    const all = expand(), ps = pickedSlides(), d = cur(), j = curJ();
+    const head = el("div", "shead");
+    const cv = el("div", "canvas");
+    if (ps.length > 1) {
+      head.appendChild(el("b", null, plural(ps.length, "slide") + " selected"));
+      const grid = el("div", "multi"); grid.style.gridTemplateColumns = "repeat(" + (ps.length > 4 ? 3 : 2) + ", 1fr)";
+      ps.slice(0, 9).forEach(s => { const u = picUrl(s.d, s.j); if (u) { const im = el("img"); im.src = u; im.alt = ""; im.draggable = false; grid.appendChild(im); } });
+      cv.appendChild(grid); cv.classList.add("many");
+    } else if (d) {
+      const pos = all.findIndex(s => keyOf(s) === primary) + 1;
+      head.appendChild(el("b", null, pad(pos) + "/" + pad(all.length)));
+      head.appendChild(el("span", null, (d.kind === CARD ? "Card — " : "Graph — ") + capText(d, j)));
+      picture(cv, d, j, "Nothing on this slide. Switch something on at the right, or it is left out of the deck.");
+    } else cv.appendChild(el("div", "empty", "No slides yet. Click “New slide”."));
+    cv.appendChild(el("div", "busy", "Updating…"));
+    st.appendChild(head); st.appendChild(cv);
+  }
+
+  function action(cls, act, text, disabled, title) {
+    const b = el("button", cls, text); b.type = "button"; b.dataset.act = act; b.disabled = !!disabled; if (title) b.title = title; return b;
+  }
+  function paintFormat() {
+    const f = $("#fmt"); f.innerHTML = "";
+    const ps = pickedSlides();
+    if (ps.length > 1) {
+      const cards = ps.filter(s => s.d.kind === CARD), canLink = cards.length === ps.length && cards.length > 1;
+      const anyLinked = ps.some(s => isLinked(s.d));
+      f.appendChild(el("div", "ey", "Selection"));
+      f.appendChild(el("div", "ft", plural(ps.length, "slide") + " selected"));
+      const acts = el("div", "big-acts");
+      acts.appendChild(action("btn fill", "link", "Link " + plural(ps.length, "card"), !canLink, canLink ? "One design for all of them" : "Only cards can be linked"));
+      acts.appendChild(action("btn", "unlink", "Unlink", !anyLinked));
+      acts.appendChild(action("btn", "dup", "Duplicate", false, "Ctrl+D"));
+      acts.appendChild(action("btn del", "del", "Delete " + plural(ps.length, "slide"), false, "Delete key"));
+      f.appendChild(acts);
+      f.appendChild(el("div", "hint", "Shift-click selects a range. Ctrl-click (⌘ on Mac) adds or removes one slide. Esc clears."));
+      return;
+    }
+    const d = cur(), j = curJ();
+    if (!d) { f.appendChild(el("div", "nothing", "Select a slide to change what's on it.")); return; }
+    const pos = expand().findIndex(s => keyOf(s) === primary) + 1;
+    f.appendChild(el("div", "ey", pad(pos) + "/ " + (d.kind === CARD ? "Card" : "Graph")));
+    f.appendChild(el("div", "ft", d.kind === CARD ? sName(j) : "All samples"));
+    const status = el("div", "status");
+    const row = el("div", "row");
+    if (d.kind === GRAPH) row.appendChild(el("span", null, named().length > 1 ? "One slide showing " + allText() + " together on one chart." : "One slide for the color."));
+    else if (isLinked(d)) {
+      const ic = el("span"); ic.innerHTML = LINK_SVG; row.appendChild(ic);
+      const others = coverage(d).filter(x => x !== j).map(sName);
+      row.appendChild(el("span", null, "Linked with " + (others.length > 3 ? others.length + " other cards" : joinWith(others, "and")) + ". Changes apply to all of them."));
+    } else row.appendChild(el("span", null, "This card has its own design."));
+    status.appendChild(row);
+    if (d.kind === CARD) {
+      const acts = el("div", "acts");
+      if (isLinked(d)) acts.appendChild(action("btn", "unlink", "Unlink this card"));
+      acts.appendChild(el("span", "hint", isLinked(d) ? "" : "To link cards, shift-click them in the list, then Link.")).style.marginTop = "0";
+      status.appendChild(acts);
+    }
+    f.appendChild(status);
+    const locked = [];
+    (info[d.kind] || []).forEach(g => {
+      const grp = el("div", "grp"); grp.appendChild(el("div", "ey", g.group));
+      const pills = el("div", "pills");
+      g.items.forEach(it => {
+        const on = d.elements.indexOf(it.id) >= 0, lk = !on && !ready(d.kind, it.id, d.elements);
+        const b = el("button", "pill" + (on ? " on" : "") + (lk ? " locked" : "")); b.type = "button"; b.dataset.id = it.id;
+        b.setAttribute("aria-pressed", on ? "true" : "false"); b.title = lk ? needsText(d.kind, it.id) : it.help;
+        b.appendChild(el("span", "ck")); b.appendChild(el("span", null, it.label));
+        if (lk) locked.push(needsText(d.kind, it.id));
+        pills.appendChild(b);
+      });
+      grp.appendChild(pills); f.appendChild(grp);
+    });
+    f.appendChild(el("div", "why", locked.length ? "Greyed out: " + locked.join(". ") + "." : ""));
+  }
+
+  // ---- slide menu ----
+  function openMenu(x, y) {
+    menuOpen = true; paint();
+    const m = $("#menu"); m.innerHTML = "";
+    const ps = pickedSlides(), many = ps.length > 1, d = cur();
+    const add = (act, txt, key, dis, cls) => { const b = el("button", cls || ""); b.type = "button"; b.dataset.menu = act; b.disabled = !!dis;
+      b.appendChild(el("span", null, txt)); if (key) b.appendChild(el("span", "k", key)); m.appendChild(b); };
+    if (many) {
+      const canLink = ps.every(s => s.d.kind === CARD);
+      add("link", "Link " + plural(ps.length, "card"), "", !canLink);
+      add("unlink", "Unlink", "", !ps.some(s => isLinked(s.d)));
+      add("dup", "Duplicate " + plural(ps.length, "slide"), "Ctrl+D");
+      m.appendChild(el("hr"));
+      add("del", "Delete " + plural(ps.length, "slide"), "Del", false, "del");
+    } else if (d) {
+      const i = idx(d.id);
+      add("dup", "Duplicate", "Ctrl+D");
+      add("up", "Move up", "Alt+↑", i <= 0);
+      add("down", "Move down", "Alt+↓", i >= seq.length - 1);
+      if (d.kind === CARD && isLinked(d)) { m.appendChild(el("hr")); add("unlink", "Unlink this card", ""); }
+      m.appendChild(el("hr"));
+      add("del", "Delete", "Del", false, "del");
+    }
+    m.classList.add("open");
+    const r = m.getBoundingClientRect(), W = document.documentElement.clientWidth, H = document.documentElement.clientHeight;
+    m.style.left = Math.max(4, Math.min(x, W - r.width - 4)) + "px";
+    m.style.top = Math.max(4, Math.min(y, H - r.height - 4)) + "px";
+  }
+  function closeMenu() { if (!menuOpen) return; menuOpen = false; $("#menu").classList.remove("open"); paint(); }
+  function run(act) {
+    const ps = pickedSlides(), d = cur();
+    if (act === "dup") duplicateSlides(ps);
+    else if (act === "up" && d) moveTo(d.id, idx(d.id) - 1);
+    else if (act === "down" && d) moveTo(d.id, idx(d.id) + 2);
+    else if (act === "unlink") unlinkSlides(ps);
+    else if (act === "link") linkSlides(ps);
+    else if (act === "del") removeSlides(ps);
+  }
+
+  // ---- events ----
+  document.addEventListener("click", (e) => {
+    const t = e.target;
+    const mi = t.closest("[data-menu]"); if (mi) { if (!mi.disabled) { const a = mi.dataset.menu; closeMenu(); run(a); } return; }
+    if (menuOpen && !t.closest("#menu")) { const wasMore = t.closest("[data-more]"); closeMenu(); if (wasMore) return; }
+    if (t.closest("[data-undo]") || t.closest("#undo")) { undo(); return; }
+    if (t.closest("#redo")) { redo(); return; }
+    if (t.closest("#prev")) { step(-1); return; }
+    if (t.closest("#next")) { step(1); return; }
+    if (t.closest("#newBtn")) { newOpen = !newOpen; paint(); return; }
+    const look = t.closest(".gtile"); if (look) { const g = (args.gallery || []).find(x => x.id === look.dataset.look); if (g) addLayout(g); return; }
+    if (newOpen && !t.closest("#layouts")) { newOpen = false; paint(); }
+    const s = t.closest(".slide");
+    if (s) {
+      const k = s.dataset.key;
+      if (t.closest("[data-more]")) {
+        if (!picked.has(k)) selectOnly(k); else primary = k;
+        const r = t.closest("[data-more]").getBoundingClientRect(); openMenu(r.left, r.bottom + 2); return;
+      }
+      if (e.shiftKey && anchor) { primary = k; rangeTo(k); }
+      else if (e.ctrlKey || e.metaKey) {
+        if (picked.has(k) && picked.size > 1) { picked.delete(k); if (primary === k) primary = [...picked][0]; }
+        else { picked.add(k); primary = k; }
+        anchor = k;
+      } else selectOnly(k);
+      paint(); return;
+    }
+    const a = t.closest("[data-act]"); if (a && !a.disabled) { run(a.dataset.act); return; }
+    const pill = t.closest(".pill"); if (pill && cur()) { tick(cur(), pill.dataset.id); return; }
+  });
+  document.addEventListener("contextmenu", (e) => {
+    const s = e.target.closest(".slide"); if (!s) return;
+    e.preventDefault();
+    const k = s.dataset.key; if (!picked.has(k)) selectOnly(k); else primary = k;
+    openMenu(e.clientX, e.clientY);
+  });
+  $("#colorSel").addEventListener("change", (e) => goColor(e.target.value));
+  document.addEventListener("keydown", (e) => {
+    if (e.target.tagName === "SELECT") return;
+    if (e.key === "Escape") { if (menuOpen) closeMenu(); else if (newOpen) { newOpen = false; paint(); } else if (picked.size > 1) { selectOnly(primary); paint(); } return; }
+    if ((e.ctrlKey || e.metaKey) && (e.key === "z" || e.key === "Z")) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+    if ((e.ctrlKey || e.metaKey) && (e.key === "y" || e.key === "Y")) { e.preventDefault(); redo(); return; }
+    if (!primary) return;
+    const inList = e.target.closest && e.target.closest(".list");
+    if ((e.ctrlKey || e.metaKey) && (e.key === "a" || e.key === "A") && inList) { e.preventDefault(); picked = new Set(expand().map(keyOf)); paint(); return; }
+    if ((e.ctrlKey || e.metaKey) && (e.key === "d" || e.key === "D")) { e.preventDefault(); duplicateSlides(pickedSlides()); return; }
+    const d = cur();
+    if (e.altKey && e.key === "ArrowUp" && d) { e.preventDefault(); moveTo(d.id, idx(d.id) - 1); return; }
+    if (e.altKey && e.key === "ArrowDown" && d) { e.preventDefault(); moveTo(d.id, idx(d.id) + 2); return; }
+    if (e.key === "ArrowUp" && inList) { e.preventDefault(); arrow(-1, e.shiftKey); return; }
+    if (e.key === "ArrowDown" && inList) { e.preventDefault(); arrow(1, e.shiftKey); return; }
+    if ((e.key === "Delete" || e.key === "Backspace") && inList) { e.preventDefault(); removeSlides(pickedSlides()); }
+  });
+
+  // drag a slide up / down the list (a linked card moves with its linked slides)
+  const listEl = document.getElementById("list");
+  const marker = el("div", "ins");
+  function clearDrag() { marker.remove(); listEl.querySelectorAll(".slide.dragging").forEach(s => s.classList.remove("dragging")); dragId = null; dropAt = null; }
+  listEl.addEventListener("dragstart", (e) => {
+    const s = e.target.closest && e.target.closest(".slide"); if (!s) return;
+    dragId = s.dataset.id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dragId);
+    if (menuOpen) { menuOpen = false; $("#menu").classList.remove("open"); }
+    requestAnimationFrame(() => listEl.querySelectorAll('.slide[data-id="' + dragId + '"]').forEach(x => x.classList.add("dragging")));
+  });
+  listEl.addEventListener("dragover", (e) => {
+    if (!dragId) return; e.preventDefault(); e.dataTransfer.dropEffect = "move";
+    let at = seq.length, before = null;
+    for (const it of listEl.querySelectorAll(".slide")) {
+      const r = it.getBoundingClientRect();
+      if (e.clientY < r.top + r.height / 2) {
+        at = idx(it.dataset.id);
+        before = listEl.querySelector('.slide[data-id="' + it.dataset.id + '"]');
+        if (before.previousElementSibling && before.previousElementSibling.classList.contains("joint")) before = before.previousElementSibling;
+        break;
+      }
+    }
+    if (at < 0) at = seq.length;
+    if (at !== dropAt) { dropAt = at; if (before) listEl.insertBefore(marker, before); else listEl.appendChild(marker); }
+  });
+  listEl.addEventListener("drop", (e) => { if (!dragId) return; e.preventDefault(); const id = dragId, to = dropAt; clearDrag(); if (to != null) moveTo(id, to); paint(); });
+  listEl.addEventListener("dragend", () => { if (dragId) { clearDrag(); paint(); } });
+
+  const root = document.getElementById("app");
+  let lastH = 0;
+  function resize() { const h = Math.ceil(root.getBoundingClientRect().height) + 12; if (h !== lastH) { lastH = h; ST.setHeight(h); } }
+  new ResizeObserver(resize).observe(root);
+
+  window.addEventListener("message", (e) => {
+    const d = e.data; if (!d || d.type !== "streamlit:render") return;
+    const prevColor = args.color;
+    args = d.args || {};
+    info = args.elements || {};
+    if (!seq) { seq = clone(args.seq || []); }        // the editor owns the slides once it has them
+    if (prevColor !== undefined && args.color !== prevColor) {   // another color: keep the same design selected
+      const id = primary ? primary.split("|")[0] : null; primary = id ? id + "|" : null; picked = new Set();
+    }
+    const pv = args.previews || {};
+    Object.keys(pv).forEach(k => shots.set(args.color + "|" + k, pv[k]));
+    if (shots.size > 300) { const drop = shots.size - 300; let i = 0; for (const k of shots.keys()) { if (i++ >= drop) break; shots.delete(k); } }
+    paint();
+  });
+  ST.ready();
+})();
+</script>
+</body>
+</html>

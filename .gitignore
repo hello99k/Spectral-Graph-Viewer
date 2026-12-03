@@ -1,0 +1,7 @@
+__pycache__/
+.pytest_cache/
+# Knockout is a commercial font: keep converted copies local (the app falls back to Oswald)
+assets/fonts/Knockout-*.ttf
+# real sample measurements, kept local; tests that need them are skipped without them
+tests/fixtures/
+tests/make_fixtures.py

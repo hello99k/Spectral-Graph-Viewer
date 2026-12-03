@@ -1,4 +1,8 @@
-streamlit
-pandas
+streamlit>=1.68
+pandas>=2.1
 plotly
 openpyxl
+numpy
+reportlab
+python-pptx>=1.0
+Pillow
