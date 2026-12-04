@@ -6,3 +6,6 @@ numpy
 reportlab
 python-pptx>=1.0
 Pillow
+matplotlib
+fonttools
+colour-science
