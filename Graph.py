@@ -367,88 +367,15 @@ elif st.session_state.app_state == 'graph':
             padding: var(--sp-4) !important; min-width: 320px !important; max-width: min(560px, 92vw) !important;
         }}
         [data-testid="stPopoverBody"] > div, [data-testid="stPopoverBody"] [data-testid="stVerticalBlock"] {{ background: var(--paper); }}
-        /* Material declarations: too much for an anchored popover (the link sits mid-page, so it opened upward
-           and squeezed the table). It becomes a centred sheet over a faint scrim, the whole body scrolls. */
-        [data-testid="stPopoverBody"]:has(.fmdp) {{
-            left: 50% !important; top: clamp(12px, 6vh, 64px) !important; transform: translateX(-50%) !important;
-            width: min(1040px, calc(100vw - 24px)) !important; min-width: 0 !important; max-width: none !important;
-            max-height: calc(100dvh - 2 * clamp(12px, 6vh, 64px)) !important; overflow-y: auto !important;
-            padding: var(--sp-5) var(--sp-5) var(--sp-4) !important;
-            box-shadow: 0 0 0 100vmax rgba(17,17,17,0.10), 0 24px 64px rgba(17,17,17,0.18) !important;
-        }}
-        @media (max-width: 639px) {{ [data-testid="stPopoverBody"]:has(.fmdp) {{ padding: var(--sp-4) var(--sp-3) !important; }} }}
-        /* Markdown blocks pull the next element up by 1rem (for a trailing <p>); these end in a <div> */
-        .fmdp-pad {{ padding-bottom: calc(1rem + var(--sp-2)); }}
-        .fmdp-head {{ display: flex; justify-content: space-between; align-items: flex-end; gap: var(--sp-3); flex-wrap: wrap; }}
-        .fmdp-title {{ font-size: var(--fs-2); line-height: 1.05; letter-spacing: -0.01em; color: var(--ink); margin-top: 4px; }}
-        .fmdp-head .eyebrow b {{ color: var(--ink); }}
-        /* The selected declaration: one white card, the material name large, then key / value pairs */
-        .fmdp-card {{ background: #FFFFFF; border-radius: 16px; padding: var(--sp-4); }}
-        .fmdp-product {{ font-size: var(--fs-1); line-height: 1.2; color: var(--ink); margin-top: 4px; overflow-wrap: anywhere; }}
-        .fmdp-kv {{ display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--sp-3) var(--sp-4); margin-top: var(--sp-4); }}
-        .fmdp-kv.small {{ grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); margin-top: var(--sp-3);
-                          padding-top: var(--sp-3); border-top: 1px solid var(--hair-soft); }}
-        .fmdp-kv .k {{ font-size: var(--fs-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }}
-        .fmdp-kv .v {{ font-size: var(--fs-0); line-height: 1.45; color: var(--ink); overflow-wrap: anywhere; }}
-        .fmdp-kv .v .muted {{ color: var(--muted); }}
-        .fmdp-tag {{ display: inline-block; font-size: var(--fs-label); letter-spacing: 0.06em; padding: 2px 8px; margin-left: 6px;
-                     border: 1px solid var(--ink); border-radius: 999px; vertical-align: 1px; }}
-        .fmdp-chips {{ display: flex; flex-wrap: wrap; gap: 6px; }}
-        .fmdp-chips span {{ background: var(--ground); border-radius: 999px; padding: 3px 10px; font-size: 13px; white-space: nowrap; }}
-        @media (max-width: 639px) {{ .fmdp-kv {{ grid-template-columns: 1fr; }} .fmdp-card {{ padding: var(--sp-3); }} }}
-        /* Label / resin disagreement: a quiet tinted callout, not an alarm */
-        .fmdp-note {{ display: flex; gap: var(--sp-2); align-items: baseline; flex-wrap: wrap; margin-top: var(--sp-2);
-                      background: rgba(200,104,14,0.09); border-radius: 12px; padding: var(--sp-2) var(--sp-3); font-size: var(--fs-0); color: var(--ink); }}
-        .fmdp-note .k {{ font-size: var(--fs-label); letter-spacing: 0.06em; text-transform: uppercase; color: {WARN}; flex: none; }}
-        /* Composition: the informative columns only, numbers right-aligned, header sticks while the sheet scrolls */
-        .fmdp-comp {{ margin-top: var(--sp-5); }}
-        .fmdp-comp-head {{ display: flex; justify-content: space-between; gap: var(--sp-2); margin-bottom: var(--sp-2); flex-wrap: wrap; }}
-        .fmdp table {{ border-collapse: collapse; width: 100%; font-size: var(--fs-0); font-variant-numeric: tabular-nums; }}
-        .fmdp th {{ position: sticky; top: calc(-1 * var(--sp-5)); z-index: 1; background: var(--paper); text-align: left; font-weight: 400;
-                    color: var(--muted); font-size: var(--fs-label); letter-spacing: 0.06em; text-transform: uppercase;
-                    padding: var(--sp-2) var(--sp-3) var(--sp-1) 0; border-bottom: 1px solid var(--ink) !important; white-space: nowrap; }}
-        .fmdp td {{ padding: 10px var(--sp-3) 10px 0; border-bottom: 1px solid var(--hair-soft) !important; vertical-align: top; color: var(--ink);
-                    overflow-wrap: anywhere; }}
-        .fmdp th, .fmdp td {{ border-left: none !important; border-right: none !important; border-top: none !important; }}
-        .fmdp th:last-child, .fmdp td:last-child {{ padding-right: 0; }}
-        .fmdp .num {{ text-align: right; white-space: nowrap; }}
-        .fmdp .cas {{ white-space: nowrap; }}
-        .fmdp td.sub {{ width: 22%; }}
-        .fmdp tr.resin td {{ background: var(--ground); }}
-        .fmdp tr.resin td:first-child {{ box-shadow: inset 3px 0 0 var(--ink); padding-left: var(--sp-2); }}
-        .fmdp tfoot td {{ color: var(--muted); border-bottom: none !important; }}
-        .fmdp .empty {{ color: var(--muted); }}
-        @media (max-width: 639px) {{
-            .fmdp th {{ top: calc(-1 * var(--sp-4)); }}
-            .fmdp table {{ font-size: 13px; }} .fmdp td, .fmdp th {{ padding-right: var(--sp-2); }} .fmdp td.sub {{ width: auto; }}
-            .fmdp-hint {{ display: none; }}
-            /* Phone: each substance becomes a small block (substance + weight, then chemical name, then CAS) */
-            .fmdp thead {{ display: none; }}
-            .fmdp tr {{ display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--sp-2); row-gap: 2px;
-                        padding: 10px 0; border-bottom: 1px solid var(--hair-soft); }}
-            .fmdp td {{ display: block; padding: 0 !important; border: none !important; }}
-            .fmdp td:empty {{ display: none; }}
-            .fmdp td.sub {{ grid-column: 1; grid-row: 1; }}
-            .fmdp td.num {{ grid-column: 2; grid-row: 1; }}
-            .fmdp td.name, .fmdp td.cas, .fmdp td:not(.sub):not(.num) {{ grid-column: 1 / -1; }}
-            .fmdp td.name {{ grid-row: 2; }}
-            .fmdp td.num[data-unit]::after {{ content: " " attr(data-unit); color: var(--muted); }}
-            .fmdp td.cas {{ grid-row: 3; color: var(--muted); font-size: 12px; }}
-            .fmdp td.cas::before {{ content: "CAS "; }}
-            .fmdp tr.resin {{ background: var(--ground); box-shadow: inset 3px 0 0 var(--ink); padding-left: var(--sp-2); }}
-            .fmdp tr.resin td {{ background: none; box-shadow: none !important; }}
-            .fmdp tfoot tr {{ border-bottom: none; }}
-        }}
-        /* Declaration picker: outline pills, the chosen one filled ink */
-        .st-key-fmd_pills [data-testid="stButtonGroup"] > div {{ gap: var(--sp-1) !important; flex-wrap: wrap !important; }}
-        .st-key-fmd_pills [data-testid="stButtonGroup"] button {{
-            border: 1px solid var(--ink) !important; border-radius: 999px !important; box-shadow: none !important;
-            padding: 0 16px !important; margin: 0 !important; min-height: 34px !important; color: var(--ink) !important;
-            background: transparent !important;
-        }}
-        .st-key-fmd_pills [data-testid="stButtonGroup"] button p {{ font-size: var(--fs-0) !important; color: inherit !important; }}
-        .st-key-fmd_pills [data-testid="stButtonGroup"] button:hover {{ background: var(--ground) !important; }}
-        .st-key-fmd_pills [data-testid="stButtonGroup"] button[aria-checked="true"] {{ background: var(--ink) !important; color: var(--paper) !important; }}
+        /* Material declaration tables need room: 8 of the 12 columns */
+        [data-testid="stPopoverBody"]:has(.fmd) {{ min-width: min(66vw, 960px) !important; max-width: 92vw !important; }}
+        .fmd {{ max-height: 52vh; overflow: auto; margin-top: var(--sp-1); }}
+        .fmd table {{ border-collapse: collapse; width: 100%; font-size: var(--fs-0); }}
+        .fmd th {{ position: sticky; top: 0; background: var(--paper); text-align: left; font-weight: 400; color: var(--muted);
+                   font-size: var(--fs-label); letter-spacing: 0.06em; text-transform: uppercase; padding: 0 18px 10px 0; vertical-align: bottom; }}
+        .fmd td {{ padding: 9px 18px 9px 0; border-top: 1px solid var(--hair-soft); vertical-align: top; }}
+        .fmd table, .fmd thead, .fmd tr, .fmd th {{ border: none !important; }}
+        .fmd td {{ border-left: none !important; border-right: none !important; border-bottom: none !important; }}
         [data-baseweb="popover"] ul, [data-baseweb="popover"] [role="listbox"], [data-baseweb="menu"] {{
             background: var(--paper) !important; border: none !important; border-radius: 14px !important;
             box-shadow: 0 12px 36px rgba(17,17,17,0.14), 0 1px 3px rgba(17,17,17,0.06) !important; padding: 6px !important;
@@ -478,33 +405,20 @@ elif st.session_state.app_state == 'graph':
         [data-testid="stCheckbox"] [data-testid="stWidgetLabel"] p, [data-testid="stCheckbox"] label p,
         [data-testid="stRadio"] [role="radiogroup"] [data-testid="stMarkdownContainer"] p {{ font-size: var(--fs-0) !important; text-transform: none; letter-spacing: 0; color: var(--ink) !important; }}
 
-        /* View tabs: unmistakably navigation. A soft grey track of pill tabs; the current view is a filled ink
-           pill, the others muted text that turns ink (on a faint fill) under the pointer. Numbered, Obys-style. */
-        .st-key-viewnav [data-testid="stButtonGroup"] [role="radiogroup"] {{
-            counter-reset: view; display: inline-flex !important; gap: 2px !important; padding: 4px; border-radius: 999px;
-            background: var(--ground); flex-wrap: nowrap !important; width: auto;
+        /* View switcher (segmented control): numbered text links, Obys-index style */
+        [data-testid="stButtonGroup"] {{ counter-reset: view; }}
+        [data-testid="stButtonGroup"] > div {{ gap: 0 !important; }}
+        [data-testid="stButtonGroup"] button {{
+            counter-increment: view; background: transparent !important; border: none !important; border-radius: 0 !important;
+            box-shadow: none !important; padding: 0 !important; margin-right: var(--sp-5) !important; min-height: 0 !important;
+            color: var(--muted) !important; transition: color var(--ease);
         }}
-        .st-key-viewnav [data-testid="stButtonGroup"] button {{
-            counter-increment: view; background: transparent !important; border: none !important; border-radius: 999px !important;
-            box-shadow: none !important; padding: 0 20px !important; margin: 0 !important; min-height: 38px !important;
-            color: var(--muted) !important; cursor: pointer;
+        [data-testid="stButtonGroup"] button p {{ font-size: var(--fs-1) !important; color: inherit !important; }}
+        [data-testid="stButtonGroup"] button p::before {{
+            content: "0" counter(view); font-size: var(--fs-label); vertical-align: top; margin-right: var(--sp-1); letter-spacing: 0.04em;
         }}
-        .st-key-viewnav [data-testid="stButtonGroup"] button p {{ font-size: var(--fs-0) !important; color: inherit !important; white-space: nowrap; }}
-        .st-key-viewnav [data-testid="stButtonGroup"] button p::before {{
-            content: "0" counter(view); font-size: var(--fs-label); letter-spacing: 0.04em; margin-right: 6px; opacity: 0.7;
-        }}
-        .st-key-viewnav [data-testid="stButtonGroup"] button:hover {{ color: var(--ink) !important; background: rgba(17,17,17,0.06) !important; }}
-        .st-key-viewnav [data-testid="stButtonGroup"] button[aria-checked="true"],
-        .st-key-viewnav [data-testid="stButtonGroup"] button[aria-checked="true"]:hover {{ background: var(--ink) !important; color: var(--paper) !important; cursor: default; }}
-        @media (max-width: 639px) {{
-            .st-key-viewnav [data-testid="stElementContainer"], .st-key-viewnav [data-testid="stButtonGroup"],
-            .st-key-viewnav [data-testid="stButtonGroup"] [role="radiogroup"] {{ width: 100% !important; max-width: none !important; }}
-            .st-key-viewnav [data-testid="stButtonGroup"] [role="radiogroup"] {{ display: flex !important; }}
-            .st-key-viewnav [data-testid="stButtonGroup"] button {{ flex: 1 1 auto; padding: 0 8px !important; min-width: 0; }}
-            .st-key-viewnav [data-testid="stButtonGroup"] button * {{ overflow: visible !important; text-overflow: clip !important; }}
-            .st-key-viewnav [data-testid="stButtonGroup"] button p {{ font-size: 13px !important; }}
-            .st-key-viewnav [data-testid="stButtonGroup"] button p::before {{ content: none; }}
-        }}
+        [data-testid="stButtonGroup"] button[kind$="Active"], [data-testid="stButtonGroup"] button[aria-checked="true"] {{ color: var(--ink) !important; }}
+        [data-testid="stButtonGroup"] button:hover {{ color: var(--ink) !important; }}
 
         /* Multiselect chips: solid ink, paper text (never light-on-light) */
         [data-testid="stMultiSelect"] [data-tag] {{ background: var(--ink) !important; border: none !important; border-radius: 0 !important; }}
@@ -599,43 +513,16 @@ elif st.session_state.app_state == 'graph':
             color: var(--muted); opacity: 0; transition: opacity var(--ease); }}
         .st-key-hero [data-testid="stSelectbox"] [role="group"]:hover button svg,
         .st-key-hero [data-testid="stSelectbox"] [role="group"]:focus-within button svg {{ opacity: 1; }}
-        /* Under the title: the view nav (one ink rule above), then the meta line, separated by space alone
-           (no rules between or below: three rules read as a sandwich). Both rows exist for every color and
-           view, so nothing below them moves. */
-        .st-key-viewnav {{ border-top: 1px solid var(--ink); padding-top: var(--sp-3); margin-top: var(--sp-4); }}
-        /* meta: an Obys-style index line on the 12-column grid (Standard 4 · Samples 2 · Curves 2 · Overall 4) */
-        .st-key-meta {{ padding: var(--sp-4) 0 0 0; margin-bottom: var(--sp-5); }}
-        .st-key-meta [data-testid="stHorizontalBlock"] {{ display: grid !important; grid-template-columns: repeat(12, minmax(0, 1fr));
-                        column-gap: var(--gutter) !important; row-gap: var(--sp-3) !important; }}
-        .st-key-meta [data-testid="stColumn"] {{ grid-column: span 2; width: auto !important; min-width: 0 !important; flex: none !important; }}
-        .st-key-meta [data-testid="stColumn"]:nth-child(1), .st-key-meta [data-testid="stColumn"]:nth-child(4) {{ grid-column: span 4; }}
-        @media (max-width: 639px) {{
-            .st-key-meta [data-testid="stHorizontalBlock"] {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
-            .st-key-meta [data-testid="stColumn"], .st-key-meta [data-testid="stColumn"]:nth-child(n) {{ grid-column: span 1; }}
-        }}
-        .st-key-meta [data-testid="stVerticalBlock"] {{ gap: 0 !important; }}
-        .st-key-meta .k {{ font-size: var(--fs-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: var(--sp-1); }}
-        .st-key-meta .v {{ font-size: var(--fs-1); line-height: 26px; color: var(--ink); }}
-        .st-key-meta [data-testid="stMarkdownContainer"] {{ margin-bottom: 0 !important; }}
-        .st-key-meta [data-testid="stMarkdownContainer"] p {{ margin: 0; }}
-        /* Samples count + "(n FMDs)": the count is a text link that opens the material declarations */
-        .st-key-meta .st-key-meta_samples {{ display: flex !important; column-gap: 0.3em !important; align-items: center !important;
-            flex-wrap: nowrap !important; height: 26px !important; }}   /* same height with or without the link */
-        .st-key-meta_samples > .st-key-fmd_popover, .st-key-meta_samples > .st-key-fmd_popover * {{ max-height: 26px; }}
-        .st-key-meta_samples > div {{ width: max-content !important; min-width: max-content !important; flex: none !important; }}
-        .st-key-meta_samples, .st-key-meta_samples * {{ white-space: nowrap; }}
-        .st-key-meta_samples [data-testid="stPopoverButton"] {{
-            border: none !important; border-radius: 0 !important; padding: 0 !important; min-height: 0 !important; height: 26px !important;
-            background: transparent !important; line-height: 1.2 !important; gap: 0 !important;
-        }}
-        .st-key-meta_samples [data-testid="stPopoverButton"] p {{
-            font-size: var(--fs-1) !important; line-height: 26px !important; color: var(--ink) !important;
-            text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px;
-        }}
-        .st-key-meta_samples [data-testid="stPopoverButton"]:hover {{ background: transparent !important; }}
-        .st-key-meta_samples [data-testid="stPopoverButton"]:hover p {{ color: var(--muted) !important; }}
-        .st-key-meta_samples [data-testid="stPopoverButton"] svg,
-        .st-key-meta_samples [data-testid="stPopoverButton"] [data-testid="stIconMaterial"] {{ display: none !important; }}
+        /* meta: an Obys-style index line on the 12-column grid */
+        .meta {{ display: grid; grid-template-columns: repeat(12, 1fr); column-gap: var(--gutter);
+                 border-top: 1px solid var(--ink); margin-top: var(--sp-4); padding: var(--sp-2) 0 var(--sp-5) 0; }}
+        .meta > div {{ grid-column: span 2; }}
+        .meta > div.w4 {{ grid-column: span 4; }}
+        .meta .k {{ font-size: var(--fs-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: var(--sp-1); }}
+        .meta .v {{ font-size: var(--fs-1); line-height: 1.2; }}
+
+        /* Section heads under the view nav */
+        .st-key-viewnav {{ border-bottom: 1px solid var(--ink); padding-bottom: var(--sp-2); margin-bottom: var(--sp-4); }}
 
         /* Summary rows: 12-col grid; head spans 4, each light spans 2 */
         .smp {{ display: grid; grid-template-columns: repeat(12, 1fr); column-gap: var(--gutter);
@@ -716,6 +603,12 @@ elif st.session_state.app_state == 'graph':
         }}
         .st-key-hero input:focus-visible {{ outline: none !important; }}
         .st-key-hero [data-testid="stSelectbox"] [role="group"]:has(input:focus-visible) {{ border-bottom: 1px solid var(--ink) !important; }}
+        /* View links: underline grows from the left on the active view */
+        [data-testid="stButtonGroup"] button p {{
+            background: linear-gradient(currentColor, currentColor) no-repeat 0 100% / 0 1px; padding-bottom: 2px;
+        }}
+        [data-testid="stButtonGroup"] button[kind$="Active"] p, [data-testid="stButtonGroup"] button[aria-checked="true"] p {{ background-size: 100% 1px; }}
+        [data-testid="stButtonGroup"] button:hover p {{ background-size: 100% 1px; }}
         /* Download buttons: a check after a mouse click, until focus moves on */
         .stDownloadButton button:focus:not(:focus-visible) p::after {{ content: " ✓"; }}
         /* Spinner / progress in the page's ink */
@@ -731,7 +624,7 @@ elif st.session_state.app_state == 'graph':
             @keyframes v3-pop {{ from {{ opacity: 0; translate: 0 -4px; }} to {{ opacity: 1; translate: 0 0; }} }}
             /* view switch: the view container is keyed per view, so this runs once per switch */
             [class*="st-key-view_"] {{ animation: v3-fade 180ms ease-out both; }}
-            [data-testid="stButtonGroup"] button {{ transition: background-color 120ms ease, color 120ms ease !important; }}
+            [data-testid="stButtonGroup"] button p {{ transition: background-size 180ms ease, color 150ms ease; }}
             /* popovers and dropdowns */
             [data-testid="stPopoverBody"], [data-testid="stSelectboxVirtualDropdown"], [data-baseweb="popover"] [role="listbox"] {{
                 animation: v3-pop 120ms ease-out both;
@@ -755,7 +648,7 @@ elif st.session_state.app_state == 'graph':
                 transition: background-color 120ms ease, border-color 120ms ease;
             }}
             /* changed values cross-fade: markdown re-renders (and so re-animates) only when its content changes */
-            .st-key-meta .v, .smp, .mx .dot, .ac-grp {{ animation: v3-fade 160ms ease-out both; }}
+            .meta .v, .smp, .mx .dot, .ac-grp {{ animation: v3-fade 160ms ease-out both; }}
             .stDownloadButton button:focus:not(:focus-visible) p::after {{ animation: v3-fade 150ms ease-out both; }}
         }}
         @media (prefers-reduced-motion: reduce) {{
@@ -817,123 +710,33 @@ elif st.session_state.app_state == 'graph':
         st.markdown(f'<div class="eyebrow">Color <b>{idx_now:02d}</b> / {len(color_names):02d} · type to search</div>',
                     unsafe_allow_html=True)
         selected_color = st.selectbox("Color", color_names, key="selected_color", label_visibility="collapsed")
+        hero_meta = st.empty()
 
     color = colors[selected_color]
     trials = color.trials
     de_tol, dm_tol = st.session_state.de_tol, st.session_state.dm_tol
     evals = [(t, cc.evaluate_trial(t, de_tol, dm_tol)) for t in trials]
-    fmds = cc.fmd_matches(color)
 
-    def fmd_sheet_html(m):
-        """The selected declaration: a card (material, base resin, samples, header facts), a callout when the
-        label and the resin disagree, then the composition table (cc.fmd_table keeps the informative columns)."""
-        esc = html.escape
-        tbl = cc.fmd_table(m.sheet, m.resin)
-        resin = (f'{esc(m.resin)}{f"<span class=fmdp-tag>{m.resin_family}</span>" if m.resin_family else ""}'
-                 if m.resin else '<span class="muted">Not found in the declaration</span>')
-        if m.trials:
-            applies = '<div class="fmdp-chips">' + "".join(f"<span>{esc(t.label)}</span>" for t in m.trials) + "</div>"
-            if m.matched_by == "resin":
-                applies += '<div class="muted" style="margin-top:6px">Matched by the declared resin, not the sheet name</div>'
-            elif m.matched_by == "column":
-                applies += ('<div class="muted" style="margin-top:6px">Matched by the spectral curve names; '
-                            'the ΔE trial names say otherwise</div>')
-        else:
-            applies = '<span class="muted">Not matched to a measured sample</span>'
-        facts = "".join(f'<div><div class="k">{esc(k)}</div><div class="v">{esc(v)}</div></div>'
-                        for k, v in cc.fmd_facts(m.sheet, tbl.product))
-        card = (f'<div class="fmdp-card"><div class="eyebrow">{esc(m.label)} declaration · sheet FMD_{esc(m.key)}</div>'
-                f'<div class="fmdp-product">{esc(tbl.product or m.label)}</div>'
-                f'<div class="fmdp-kv"><div><div class="k">Base resin</div><div class="v">{resin}</div></div>'
-                f'<div><div class="k">Applies to</div><div class="v">{applies}</div></div></div>'
-                + (f'<div class="fmdp-kv small">{facts}</div>' if facts else "") + "</div>")
-        note = ""
-        if m.mismatch:
-            note = (f'<div class="fmdp-note"><span class="k">Check label</span><span>The sheet is labelled '
-                    f'{esc(m.label_family)}, but the declaration lists {esc(m.resin)} ({esc(m.resin_family)}).</span></div>')
-        if tbl.rows:
-            cls = lambda i: {"num": "num", "cas": "cas"}.get(tbl.kinds[i], "sub" if i == 0 else
-                                                              "name" if tbl.columns[i] == "Chemical name" else "")
-            head = "".join(f'<th class="{cls(i)}">{esc(c)}</th>' for i, c in enumerate(tbl.columns))
-            # unit shown after each number on phones, where the header row is hidden
-            unit = [("%" if "%" in c else "mg" if "mg" in c else "") if k == "num" else "" for c, k in zip(tbl.columns, tbl.kinds)]
-            td = lambda i, v: (f'<td class="{cls(i)}"' + (f' data-unit="{unit[i]}"' if unit[i] and v and "%" not in v else "")
-                               + f">{esc(v)}</td>")
-            body = "".join(f'<tr{" class=resin" if r else ""}>' + "".join(td(i, v) for i, v in enumerate(row)) + "</tr>"
-                           for row, r in zip(tbl.rows, tbl.resin_rows))
-            foot = ""
-            if tbl.total is not None:
-                pct = tbl.columns.index("Weight %")
-                foot = "<tfoot><tr>" + "".join(
-                    f'<td class="{cls(i)}">{"Total" if i == 0 else (tbl.total if i == pct else "")}</td>'
-                    for i in range(len(tbl.columns))) + "</tr></tfoot>"
-            n = len(tbl.rows)
-            table = f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody>{foot}</table>"
-            comp_note = f"{n} substance{'s' if n != 1 else ''}" + (" · base resin highlighted" if any(tbl.resin_rows) else "")
-        else:
-            table, comp_note = '<div class="empty">The sheet has no composition rows.</div>', ""
-        comp = (f'<div class="fmdp-comp"><div class="fmdp-comp-head"><span class="eyebrow">Composition</span>'
-                f'<span class="eyebrow">{comp_note}</span></div>{table}</div>')
-        return f'<div class="fmdp">{card}{note}{comp}</div>'
-
-    def keep_fmd_pick(key, fallback):
-        # Clicking the chosen pill again would deselect it: keep a declaration on show instead.
-        if st.session_state.get(key) is None:
-            st.session_state[key] = st.session_state.get(f"{key}__last", fallback)
-        st.session_state[f"{key}__last"] = st.session_state[key]
-
-    def fmd_panel():
-        """Every material declaration of the selected color: header, picker, then the chosen one."""
-        n = len(fmds)
-        st.markdown(f'<div class="fmdp-head fmdp-pad"><div><div class="eyebrow">Material declarations</div>'
-                    f'<div class="fmdp-title">{html.escape(selected_color)}</div></div>'
-                    f'<div class="eyebrow"><b>{n}</b> declaration{"s" if n != 1 else ""}'
-                    f'<span class="fmdp-hint"> · Esc or click outside to close</span></div></div>',
-                    unsafe_allow_html=True)
-        by_key = {m.key: m for m in fmds}
-        keys = list(by_key)
-        pick = keys[0]
-        if len(keys) > 1:
-            pick_key = f"fmd_pick_{selected_color}"
-            label_of = lambda k: by_key[k].label
-            if len(keys) <= 8:
-                with st.container(key="fmd_pills"):
-                    pick = st.pills("Declaration", keys, default=keys[0], format_func=label_of, key=pick_key,
-                                    on_change=keep_fmd_pick, args=(pick_key, keys[0]), label_visibility="collapsed")
-            else:   # many declarations: a searchable list instead of a wall of pills
-                pick = st.selectbox("Declaration", keys, format_func=label_of, key=pick_key)
-        st.markdown(fmd_sheet_html(by_key.get(pick) or fmds[0]), unsafe_allow_html=True)
-
-    # ---------- View nav, then the meta line; both reachable from every view ----------
-    with st.container(key="viewnav"):
-        view = st.segmented_control("View", ["Spectra", "Summary", "Matrix", "Slideshow"], default="Spectra",
-                                    key="view", label_visibility="collapsed") or "Spectra"
-
-    def meta_cell(col, k, v):
-        col.markdown(f'<div class="k">{k}</div><div class="v">{v}</div>', unsafe_allow_html=True)
-
-    with st.container(key="meta"):
-        m_std, m_samples, m_curves, m_overall = st.columns([4, 2, 2, 4])
-        meta_cell(m_std, "Standard", html.escape(color.standard_name.replace("_", " ")) if color.standard_name else "—")
-        with m_samples:
-            # The material declarations hang off the sample count: "13 (1 FMD)" opens them, on every view.
-            st.markdown('<div class="k">Samples</div>', unsafe_allow_html=True)
-            with st.container(key="meta_samples", horizontal=True):
-                st.markdown(f'<div class="v">{len(trials) if trials else "—"}</div>', unsafe_allow_html=True, width="content")
-                if fmds:
-                    with st.popover(f"({len(fmds)} FMD{'s' if len(fmds) != 1 else ''})", key="fmd_popover"):
-                        fmd_panel()
-        meta_cell(m_curves, "Spectral curves", str(len(color.spectral.columns) - 1) if color.spectral is not None else "—")
-        if evals:
-            worst = max((e['verdict'] for _, e in evals), key=lambda v: ["unknown", "low", "inconclusive", "moderate", "high"].index(v.key))
-            meta_cell(m_overall, "Overall", f'<span style="color:{VERDICT_COLOR[worst.key]}">{worst.label}</span>')
-        else:
-            meta_cell(m_overall, "Overall", "—")
+    meta = [("Standard", html.escape(color.standard_name.replace("_", " ")) if color.standard_name else "—", "w4"),
+            ("Samples", str(len(trials)) if trials else "—", ""),
+            ("Spectral curves", str(len(color.spectral.columns) - 1) if color.spectral is not None else "—", "")]
+    if evals:
+        worst = max((e['verdict'] for _, e in evals), key=lambda v: ["unknown", "low", "inconclusive", "moderate", "high"].index(v.key))
+        meta.append(("Overall", f'<span style="color:{VERDICT_COLOR[worst.key]}">{worst.label}</span>', "w4"))
+    else:
+        meta.append(("Overall", "—", "w4"))
+    hero_meta.markdown('<div class="meta">' + "".join(
+        f'<div class="{w}"><div class="k">{k}</div><div class="v">{v}</div></div>' for k, v, w in meta) + '</div>',
+        unsafe_allow_html=True)
 
     if st.session_state.load_warnings:
         with st.expander(f"{len(st.session_state.load_warnings)} note(s) from the last upload"):
             for w in st.session_state.load_warnings:
                 st.write(f"- {w}")
+
+    with st.container(key="viewnav"):
+        view = st.segmented_control("View", ["Spectra", "Summary", "Matrix", "Slideshow"], default="Spectra",
+                                    key="view", label_visibility="collapsed") or "Spectra"
 
     # Each view lives in a container keyed by the view, so it mounts fresh (and fades in once) only
     # when the view changes; ordinary reruns inside a view keep the same DOM and do not replay it.
@@ -973,6 +776,26 @@ elif st.session_state.app_state == 'graph':
                     f'<div class="smp-grid">{"".join(cols)}</div></div>'
                 )
 
+            def fmd_for(material):
+                m = material.lower()
+                for key, sheet in color.fmd.items():
+                    k = key.lower()
+                    if k == m or k in m.replace("-", "_").replace(" ", "_").split("_") or m.startswith(k):
+                        return sheet
+                return None
+
+            def show_fmd(sheet):
+                meta_items = {k: v for k, v in sheet.meta.items() if v is not None and str(v).strip().lower() != "n/a"}
+                if meta_items:
+                    st.caption(" · ".join(f"{k}: {v}" for k, v in meta_items.items()))
+                # A plain table: soft row rules, no grid (st.dataframe draws a boxed spreadsheet)
+                cell = lambda v: "" if pd.isna(v) else html.escape(str(v))
+                head = "".join(f"<th>{html.escape(str(c))}</th>" for c in sheet.table.columns)
+                body = "".join("<tr>" + "".join(f"<td>{cell(v)}</td>" for v in row) + "</tr>"
+                               for row in sheet.table.itertuples(index=False))
+                st.markdown(f'<div class="fmd"><table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>',
+                            unsafe_allow_html=True)
+
             head_l, head_r, head_snap = st.columns([8, 2, 2], vertical_alignment="bottom")
             with head_l:
                 st.markdown(f'<div class="eyebrow">Metamerism check · ΔE and ΔM limit {de_tol:.1f} / {dm_tol:.1f}, '
@@ -1002,6 +825,10 @@ elif st.session_state.app_state == 'graph':
             st.markdown('<div class="gap-3"></div>', unsafe_allow_html=True)
             for no, (trial, ev) in enumerate(evals, 1):
                 st.markdown(sample_html(no, trial, ev), unsafe_allow_html=True)
+                sheet = fmd_for(trial.material) if color.fmd else None
+                if sheet is not None:
+                    with st.popover(f"Material declaration — {trial.label}"):
+                        show_fmd(sheet)
 
             # All colors: a native <details> list (no rerun), grouped per color; each group collapses too.
             groups = []
@@ -1160,7 +987,6 @@ elif st.session_state.app_state == 'graph':
                     if not plot_normalized:
                         y = y / 100.0
                     fig.add_trace(go.Scatter(x=x, y=y, mode="lines", name=c,
-                                             hovertemplate=f"{cc.hover_name(c)}&nbsp;&nbsp;%{{y:.4f}}&nbsp;<extra></extra>",
                                              line=dict(width=2.2, color=st.session_state.custom_colors.get(c, defaults.get(c)),
                                                        dash=line_styles.get(c, (None, None))[1] or "solid")),
                                   secondary_y=False)
@@ -1171,7 +997,6 @@ elif st.session_state.app_state == 'graph':
                             continue
                         sub = df_ref[(df_ref[xcol] >= 400) & (df_ref[xcol] <= 700)] if truncate_light else df_ref
                         fig.add_trace(go.Scatter(x=sub[xcol], y=sub[r], mode="lines", name=r, legendgroup="light",
-                                                 hovertemplate=f"{r}&nbsp;&nbsp;%{{y:.4f}}&nbsp;<extra></extra>",
                                                  line=dict(width=1.4, dash="dot",
                                                            color=st.session_state.custom_colors.get(r, LIGHT_DEFAULTS[i % 4]))),
                                       secondary_y=True)
@@ -1182,10 +1007,7 @@ elif st.session_state.app_state == 'graph':
                     paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", height=640,
                     font=dict(family="NeueHaas, Helvetica Neue, Arial, sans-serif", color=INK),
                     margin=dict(l=8, r=8, t=40, b=8), hovermode="x unified", uirevision=selected_color,
-                    # Full names (Plotly cuts them at 15 characters by default). The label font is a
-                    # system face Plotly can measure, so the box always fits its text.
-                    hoverlabel=dict(bgcolor=PAPER, bordercolor=INK, namelength=-1, align="left",
-                                    font=dict(color=INK, size=12, family="Helvetica Neue, Arial, sans-serif")),
+                    hoverlabel=dict(bgcolor=PAPER, bordercolor=INK, font=dict(color=INK, size=12)),
                     legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, font=dict(size=14, color=INK), bgcolor="rgba(0,0,0,0)"),
                 )
                 fig.update_xaxes(title_text="Wavelength (nm)", **axis)
