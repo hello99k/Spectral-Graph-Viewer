@@ -56,7 +56,7 @@ def test_new_format_all_views():
     assert "Housing (XE)" in md and "Housing (Cerakote)" in md
     assert 'class="hero-sw"' not in md                            # the hero carries no swatches (Matrix has them)
     labels = [p.proto.popover.label for p in at.get("popover")]
-    assert "Material declaration — Housing (XE)" in labels and "Material declaration — Band" in labels
+    assert not any(l.startswith("Material declaration") for l in labels)   # moved to the header (every view)
     md = _view(at, "Matrix")
     assert md.count("<summary><div class=\"dot\"") == 16          # 4 rows x 4 lights
     _view(at, "Spectra")
@@ -117,3 +117,57 @@ def test_slideshow_builds_a_deck():
     assert [s.kind for s in show.specs] == ["summary", "summary", "graph"]
     labels = [b.proto.label for b in at.get("download_button")]
     assert "Download PowerPoint" in labels and "Download PNGs (.zip)" in labels
+
+
+def test_material_declarations_in_every_view():
+    colors, _, _ = _load(os.path.join(HERE, "fixtures", "colors.zip"))
+    at = _app(colors, selected="OliveDrab")
+    for view in ("Spectra", "Summary", "Matrix", "Slideshow"):
+        _view(at, view)
+        assert "(2 FMDs)" in _popover_labels(at), view                # next to the sample count, on every view
+        md = _all_markdown(at)
+        assert '<div class="fmdp-title">OliveDrab</div>' in md and "<b>2</b> declarations" in md, view
+        assert md.count('<div class="fmdp">') == 1, view                 # one declaration's sheet at a time
+    assert any("fmd_pick_OliveDrab" in (p.proto.id or "") for p in at.get("button_group"))   # XE / Band pills
+    md = _all_markdown(at)
+    assert "XE declaration · sheet FMD_XE" in md and "<span>Housing (XE)</span>" in md   # first sample's first
+    assert "<th class=\"num\">Weight %</th>" in md and "Recycled" not in md          # tidy composition table
+    at.session_state["fmd_pick_OliveDrab"] = "Band"
+    at.run()
+    assert not at.exception, at.exception
+    assert "Band declaration · sheet FMD_Band" in _all_markdown(at) and "<span>Band</span>" in _all_markdown(at)
+    at.session_state["selected_color"] = "Melon"                       # no declarations: no link
+    at.run()
+    assert not any("FMD" in l for l in _popover_labels(at))
+
+
+def test_declaration_follows_curve_names_when_trial_names_are_stale():
+    from test_core import _dusk, _fmd                       # synthetic DuskBlue: XE curves, GVX trial names
+    colors = {"DuskBlue": _dusk("GVX", [_fmd("XE", "GRIVORY GV XE 11107 NAT")])}
+    at = _app(colors, selected="DuskBlue")
+    assert not at.exception, at.exception
+    assert "(1 FMD)" in _popover_labels(at)
+    md = _all_markdown(at)
+    assert "Housing (GVX_R1_T2)</span>" in md and "Housing (Al_B1)</span>" not in md
+    assert "Matched by the spectral curve names" in md
+    assert "Check label" not in md
+
+
+E2E = os.environ.get("COLOR_E2E_DATA", os.path.join(HERE, "fixtures", "e2e"))
+
+
+@pytest.mark.skipif(not os.path.isdir(E2E), reason="extractor output workbooks not available (set COLOR_E2E_DATA)")
+def test_e2e_every_color_and_view():
+    paths = sorted(os.path.join(E2E, n) for n in os.listdir(E2E) if n.endswith(".xlsx"))
+    colors, lighting, warnings = _load(*paths)
+    assert warnings == []
+    at = _app(colors, lighting)
+    for name in sorted(colors, key=str.lower):
+        at.session_state["selected_color"] = name
+        at.run()
+        for view in ("Spectra", "Summary", "Matrix", "Slideshow"):
+            md = _view(at, view)
+            assert not at.error, (name, view)
+            assert "Check label" not in md, (name, view)
+            if colors[name].fmd:
+                assert "Not matched to a measured sample" not in md, (name, view)

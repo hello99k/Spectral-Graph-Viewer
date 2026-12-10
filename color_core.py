@@ -15,6 +15,7 @@ Trial Name table sits to the right of the spectra.
 
 from __future__ import annotations
 
+import html
 import io
 import os
 import re
@@ -307,6 +308,221 @@ def _fmd_material(sheet_name: str, color: str | None) -> str:
     s = re.sub(r"(?i)^[\s_]*fmd[\s_]*", "", s.strip(" _"))
     s = re.sub(r"(?i)[\s_]*fmd$", "", s)
     return s.strip(" _") or "Material"
+
+
+# ---------------------------------------------------------------------------
+# Material declarations <-> measured samples
+# ---------------------------------------------------------------------------
+
+# Resin families recognised in sheet labels, trial names and declaration text. Best effort: GVX is
+# tested first ('GRIVORY GVX-5H', 'GVX-65H NATURAL'), then XE as its own word or followed by digits
+# ('GRIVORY GV XE 11107 NAT', 'XE 11107', 'XE11107', 'T2_XE'), never inside a word ('Hexene').
+RESIN_FAMILIES = (
+    ("GVX", re.compile(r"(?i)(?<![a-z])GVX(?![a-z])")),
+    ("XE", re.compile(r"(?i)(?<![a-z])XE(?![a-z])")),
+)
+
+
+def resin_family(text) -> str | None:
+    """'GRIVORY GVX-5H' -> 'GVX', 'GRIVORY GV XE 11107 NAT' / 'XE11107' / 'XE_GARMIN' -> 'XE', else None."""
+    if _is_blank(text):
+        return None
+    s = str(text)
+    for family, pattern in RESIN_FAMILIES:
+        if pattern.search(s):
+            return family
+    return None
+
+
+def declared_resin(sheet: FmdSheet) -> str | None:
+    """The base resin a declaration lists, e.g. 'GRIVORY GV XE 11107 NAT', read from the table cells
+    (a GRIVORY cell first, else any cell naming a known resin family), then the header block."""
+    cells = [str(v).strip() for v in sheet.table.to_numpy().ravel() if isinstance(v, str) and v.strip()]
+    for c in cells:
+        if re.search(r"(?i)\bgrivory\b", c):
+            return c
+    for c in cells:
+        if resin_family(c):
+            return c
+    for v in sheet.meta.values():
+        if isinstance(v, str) and (re.search(r"(?i)\bgrivory\b", v) or resin_family(v)):
+            return v.strip()
+    return None
+
+
+def _label_tokens(s: str) -> set:
+    """Tokens of a sheet label / trial material, ignoring pure numbers (FMD_XE_2 -> {'xe'})."""
+    return {t for t in _tokens(s) if not t.isdigit()}
+
+
+@dataclass
+class FmdMatch:
+    key: str                     # key in ColorData.fmd (the sheet label, e.g. 'XE', 'XE_GARMIN', 'Band')
+    sheet: FmdSheet
+    resin: str | None            # declared base resin text, if found
+    resin_family: str | None     # family of that resin ('XE' / 'GVX'), if recognised
+    label_family: str | None     # family the sheet label names, if any
+    trials: list = field(default_factory=list)   # matched Trial objects, in the color's trial order
+    matched_by: str | None = None                # 'label' / 'column' / 'resin' / None (matches no sample)
+
+    @property
+    def label(self) -> str:
+        return self.key.replace("_", " ").strip() or self.key
+
+    @property
+    def mismatch(self) -> bool:
+        """The sheet is labelled one resin family but the declaration lists another."""
+        return bool(self.label_family and self.resin_family and self.label_family != self.resin_family)
+
+    @property
+    def notice(self) -> str | None:
+        if not self.mismatch:
+            return None
+        return f"Labelled {self.label_family}, but the declaration lists {self.resin}"
+
+
+def _names_label(text: str, key: str) -> bool:
+    """A sample name (trial material or spectral column) names a declaration's sheet label: every label
+    token appears in it ('Band' <-> 'Band', 'GVX' <-> 'GVX_R1_T2'), or both name the same resin family
+    ('XE_GARMIN' <-> 'XE', 'XE' <-> 'Housing (R1 T2 XE)')."""
+    want = _label_tokens(key)
+    have = _label_tokens(text) - {"housing"}
+    if want and want <= have:
+        return True
+    fam = resin_family(key)
+    return fam is not None and fam == resin_family(text)
+
+
+def fmd_matches(color: ColorData) -> list[FmdMatch]:
+    """Every declaration of a color with the measured samples it applies to.
+
+    A sample matches by the sheet label first: all label tokens appear in the trial's material
+    (FMD_Band <-> Citron_Band, FMD_GVX <-> DuskBlue_GVX_R1_T2) or both name the same resin family
+    (FMD_XE_GARMIN <-> OliveDrab_XE, FMD_XE <-> Color_XE11107). When no trial name matches, the same test
+    runs on each trial's spectral column (spectral_pairs): ΔE trial names can be stale while the curves
+    are named after the material measured (FMD_XE <-> DuskBlue_GVX_R1_T2 drawn as 'Housing (R1 T2 XE)').
+    Only when neither matches, the declared base resin's family is used (a sheet labelled XE that declares
+    GRIVORY GVX-5H applies to the GVX sample). Declarations that match nothing are kept, with no trials.
+    Ordered by the first matched sample, unmatched declarations last (sheet order otherwise)."""
+    trials = color.trials
+    column_of = {id(t): c for c, t in spectral_pairs(color, trials).items()}
+    out = []
+    for key, sheet in color.fmd.items():
+        resin = declared_resin(sheet)
+        m = FmdMatch(key=key, sheet=sheet, resin=resin, resin_family=resin_family(resin),
+                     label_family=resin_family(key))
+        m.trials = [t for t in trials if _names_label(t.material, key)]
+        if m.trials:
+            m.matched_by = "label"
+            out.append(m)
+            continue
+        m.trials = [t for t in trials if id(t) in column_of and _names_label(column_of[id(t)], key)]
+        if m.trials:
+            m.matched_by = "column"
+        elif m.resin_family:
+            m.trials = [t for t in trials if resin_family(t.material) == m.resin_family]
+            m.matched_by = "resin" if m.trials else None
+        out.append(m)
+    order = {id(t): i for i, t in enumerate(trials)}
+    first = lambda m: min((order[id(t)] for t in m.trials), default=len(trials))
+    return sorted(out, key=first)   # stable: sheet order within ties
+
+
+# Display of a declaration: the composition table reduced to the columns that carry information,
+# under readable names, plus the header facts as key / value pairs.
+_NO_INFO = {"n", "no", "n/a", "na", "-", "—", "none", "nan", "0"}
+_FMD_COLUMNS = (   # (pattern on the normalised header, display name, kind) in display order
+    (r"substance|chemical type|material type", "Substance", "text"),
+    (r"^cas\s*(#|no|number)", "CAS no.", "cas"),
+    (r"cas name|chemical name", "Chemical name", "text"),
+    (r"^%\s*average weight|^%\s*weight|weight\s*%", "Weight %", "num"),
+    (r"%\s*\(?approx", "Approx. %", "num"),
+    (r"^min\s*%", "Min %", "num"),
+    (r"^max\s*%", "Max %", "num"),
+    (r"^average weight.*\(mg\)|^weight\s*\(mg\)", "Weight (mg)", "num"),
+    (r"recycled", "Recycled", "text"),
+)
+_FMD_PRODUCT = r"homogen|product name"
+
+
+@dataclass
+class FmdTable:
+    product: str | None          # the declared material / masterbatch, e.g. 'ONCOLOR-WHITE AG02425078-ZN'
+    columns: list                # display headers
+    kinds: list                  # 'text' / 'cas' / 'num' per column (num -> right-aligned)
+    rows: list                   # display strings
+    resin_rows: list             # True where the row is the declared base resin
+    total: str | None = None     # sum of the weight-% column when every value is a plain number
+
+
+def _fmd_cell(v) -> str:
+    if _is_blank(v):
+        return ""
+    if isinstance(v, (int, float, np.integer, np.floating)):
+        v = float(v)
+        if v == 0:
+            return "0"
+        if 0 < abs(v) < 0.001:
+            return "<0.001"
+        return f"{v:.3f}".rstrip("0").rstrip(".")
+    s = re.sub(r"\s+", " ", str(v)).strip()
+    return "" if s.lower() in ("n/a", "na", "nan") else s
+
+
+def fmd_table(sheet: FmdSheet, resin: str | None = None) -> FmdTable:
+    """The composition table of a declaration for display: known columns renamed and ordered
+    (Substance, CAS no., Chemical name, weights), columns that are empty or only say 'N' / 'n/a'
+    dropped, the material name lifted out when it is a single value, numbers tidied."""
+    df = sheet.table
+    norm = {c: re.sub(r"\s+", " ", str(c)).strip().lower() for c in df.columns}
+    informative = {c for c in df.columns
+                   if any(_fmd_cell(v) and _fmd_cell(v).lower() not in _NO_INFO for v in df[c])}
+    product_col = next((c for c in df.columns if re.search(_FMD_PRODUCT, norm[c])), None)
+    products = [] if product_col is None else list(dict.fromkeys(x for x in map(_fmd_cell, df[product_col]) if x))
+    picked, used = [], set()
+    if len(products) > 1:                       # several homogeneous materials: keep them as a column
+        picked.append((product_col, "Material", "text")); used.add(product_col)
+    elif product_col is not None:
+        used.add(product_col)
+    for pattern, name, kind in _FMD_COLUMNS:
+        for c in df.columns:
+            if c not in used and re.search(pattern, norm[c]):
+                used.add(c)
+                if c in informative:
+                    picked.append((c, name, kind))
+                break
+    picked += [(c, re.sub(r"\s*\(\d+\s*max\)", "", str(c)).strip(), "text")
+               for c in df.columns if c not in used and c in informative]
+    rows = [[_fmd_cell(df.at[i, c]) for c, _, _ in picked] for i in df.index]
+    keep = [i for i, r in enumerate(rows) if any(r)]
+    rows = [rows[i] for i in keep]
+    resin_l = resin.strip().lower() if resin else None
+    resin_rows = [bool(resin_l) and any(x.lower() == resin_l for x in r) for r in rows]
+    total = None
+    pct = next((i for i, (_, n, _) in enumerate(picked) if n == "Weight %"), None)
+    if pct is not None:
+        vals = [df.at[df.index[i], picked[pct][0]] for i in keep]
+        nums = [float(v) for v in vals if isinstance(v, (int, float, np.integer, np.floating)) and not pd.isna(v)]
+        if len(nums) >= 2 and len(nums) == sum(1 for v in vals if not _is_blank(v)):
+            total = f"{sum(nums):.1f}"
+    return FmdTable(product=products[0] if products else None, columns=[n for _, n, _ in picked],
+                    kinds=[k for _, _, k in picked], rows=rows, resin_rows=resin_rows, total=total)
+
+
+def fmd_facts(sheet: FmdSheet, product: str | None = None) -> list[tuple[str, str]]:
+    """Header facts worth showing, in a fixed order, skipping blanks, 'n/a' and a Description that
+    only repeats the IPN or the material name."""
+    meta = {k: _fmd_cell(v) for k, v in sheet.meta.items()}
+    meta = {k: v for k, v in meta.items() if v and v.lower() not in _NO_INFO}
+    seen = {x.lower() for x in (product, meta.get("IPN"), meta.get("MPN")) if x}
+    order = ["Manufacturer", "MPN", "IPN", "Part Mass (mg)", "Description", "User Defined 1"]
+    out = []
+    for k in order + [k for k in meta if k not in order]:
+        v = meta.get(k)
+        if not v or (k == "Description" and v.lower() in seen):
+            continue
+        out.append(("Part mass (mg)" if k == "Part Mass (mg)" else k, v))
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -631,21 +847,105 @@ def lab_from_reflectance(wavelengths, reflectance_percent) -> tuple | None:
         return None
 
 
-def column_lab(color: ColorData, column: str) -> tuple | None:
+def _base_column(column) -> str:
+    return re.sub(r"(?i)\s*normalized$", "", str(column)).strip()
+
+
+def hover_name(column) -> str:
+    """Short label for a spectral column in the graph's hover box: 'Housing (A2 (A) Al)' -> 'A2 (A) Al',
+    'Housing (Coloro) Normalized' -> 'Coloro normalized'; other names ('Band') are kept."""
+    name = str(column).strip()
+    tail = ""
+    m = re.match(r"(?i)^(.*?)\s*normalized$", name)
+    if m:
+        name, tail = m.group(1), " normalized"
+    m = re.match(r"(?i)^housing\s*\((.*)\)$", name)
+    return html.escape((m.group(1).strip() if m else name) + tail)
+
+
+def _sample_tokens(name) -> frozenset:
+    """Tokens that name a sample in a spectral column or trial material: 'Housing (R1 T2 XE)' ->
+    {r1, t2, xe}; 'GVX_R1_T2' -> {gvx, r1, t2}."""
+    return _tokens(_base_column(name)) - {"housing"}
+
+
+def _id_tokens(tokens) -> frozenset:
+    """The tokens left once resin-family names are dropped ({gvx, r1, t2} -> {r1, t2})."""
+    return frozenset(t for t in tokens if resin_family(t) is None)
+
+
+def is_reference_column(color: ColorData, column) -> bool:
+    """The spectral column of the standard: named Ref / Reference / Standard ('Housing (Ref)'), or named
+    only with words of the LAB sheet's standard name ('Housing (Coloro)' for 'Coloro_122-40-14')."""
+    toks = _sample_tokens(column)
+    if toks & {"ref", "reference", "standard"}:
+        return True
+    return bool(toks) and bool(color.standard_name) and toks <= _tokens(color.standard_name)
+
+
+def spectral_pairs(color: ColorData, trials: list | None = None) -> dict:
+    """{spectral column: Trial}: which ΔE trial each sample curve shows (reference and normalized columns
+    are left out). One to one, in three passes, each pairing only a column and a trial that have no other
+    candidate left:
+      1. the same tokens: 'Housing (XE)' <-> OliveDrab_XE, 'Housing (T2 GVX GT11005)' <-> RoseMauveT2_GVX_GT11005
+      2. the same tokens once resin names are dropped (trial names can carry a stale resin):
+         'Housing (R1 T2 XE)' <-> DuskBlue_GVX_R1_T2 (or DuskBlue_XE_R1_T2, caught by 1)
+      3. one side's tokens (resin names dropped) contain the other's, for a suffix only one side carries:
+         'Housing (R3 T2 XE)' <-> DuskBlue_GVX_R3_T2_R, 'Housing (A2 (A) Al)' <-> DuskBlue_Al_A2"""
+    trials = color.trials if trials is None else trials
+    df = color.spectral
+    if df is None or not trials:
+        return {}
+    cols = [c for c in df.columns
+            if c != "WL (nm)" and "normalized" not in str(c).lower() and not is_reference_column(color, c)]
+    ctok = {c: _sample_tokens(c) for c in cols}
+    ttok = {id(t): _sample_tokens(t.material) for t in trials}
+
+    def same(a, b):
+        return bool(a) and a == b
+
+    def same_id(a, b):
+        a, b = _id_tokens(a), _id_tokens(b)
+        return bool(a) and a == b
+
+    def contains(a, b):
+        a, b = _id_tokens(a), _id_tokens(b)
+        return bool(a) and bool(b) and (a <= b or b <= a)
+
+    pairs, free_c, free_t = {}, list(cols), list(trials)
+    for rule in (same, same_id, contains):
+        changed = True
+        while changed:
+            changed = False
+            for c in list(free_c):
+                cand = [t for t in free_t if rule(ctok[c], ttok[id(t)])]
+                if len(cand) == 1 and sum(rule(ctok[c2], ttok[id(cand[0])]) for c2 in free_c) == 1:
+                    pairs[c] = cand[0]
+                    free_c.remove(c)
+                    free_t.remove(cand[0])
+                    changed = True
+    return pairs
+
+
+def column_lab(color: ColorData, column: str, pairs: dict | None = None) -> tuple | None:
     """D65 L*a*b* of the sample a spectral column shows: the standard for the reference column
-    ('Housing (Ref)'), the matching trial ('Band', 'Housing (GVX)' <-> Citron_GVX ...) otherwise,
-    and the column's own spectrum when the workbook has no LAB / DeltaE data."""
-    base = re.sub(r"(?i)\s*normalized$", "", str(column)).strip()
-    if "ref" in _tokens(base) or "reference" in _tokens(base) or "standard" in _tokens(base):
+    ('Housing (Ref)', is_reference_column), the paired trial ('Band', 'Housing (GVX)' <-> Citron_GVX,
+    see spectral_pairs) otherwise, and the column's own spectrum when the workbook has no LAB / DeltaE
+    data. pairs: spectral_pairs(color), when the caller already has it."""
+    base = _base_column(column)
+    if is_reference_column(color, base):
         lab = standard_lab(color).get("D65")
         if lab is not None:
             return tuple(float(v) for v in lab)
-    want = _tokens(base) - {"housing"}
-    for t in color.trials:
-        if _tokens(t.label) - {"housing"} == want or _tokens(t.material) == want:
-            lab = trial_lab(color, t).get("D65")
-            if lab is not None:
-                return tuple(float(v) for v in lab)
+    pairs = spectral_pairs(color) if pairs is None else pairs
+    trial = pairs.get(base)
+    if trial is None:   # a name that is not one of the color's own columns: exact tokens only
+        want = _sample_tokens(base)
+        trial = next((t for t in color.trials if want and _sample_tokens(t.material) == want), None)
+    if trial is not None:
+        lab = trial_lab(color, trial).get("D65")
+        if lab is not None:
+            return tuple(float(v) for v in lab)
     df = color.spectral
     if df is not None:
         src = base if base in df.columns else column if column in df.columns else None
@@ -716,8 +1016,9 @@ def spectral_line_styles(color: ColorData, columns: list, background: str = "lig
     """{column: (hex, dash)} for a color's spectral columns (see line_styles). Columns whose
     L*a*b* can't be determined are left out (callers fall back to a palette)."""
     # The reference (standard) keeps its true color; samples that collide with it are the ones moved.
-    order = sorted(columns, key=lambda c: not ({"ref", "reference", "standard"} & _tokens(c)))
-    labs = [column_lab(color, c) for c in order]
+    order = sorted(columns, key=lambda c: not is_reference_column(color, c))
+    pairs = spectral_pairs(color)
+    labs = [column_lab(color, c, pairs) for c in order]
     styles = dict(zip(order, line_styles(labs, background)))
     return {c: styles[c] for c in columns if styles[c][0] is not None}
 
